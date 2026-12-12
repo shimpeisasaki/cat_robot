@@ -1,0 +1,5 @@
+sllidar_node:
+  ros__parameters:
+    sector_filter_enabled: true
+    front_angle_deg: 360.0
+    front_min_range: 0.2

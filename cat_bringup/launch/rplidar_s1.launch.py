@@ -11,13 +11,15 @@ from launch_ros.parameter_descriptions import ParameterValue
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('serial_port', default_value='/dev/rplidar'),
-        DeclareLaunchArgument('front_blind_rear_angle_deg', default_value='90.0'),
+        DeclareLaunchArgument('front_blind_rear_angle_deg', default_value='0.0'),
         DeclareLaunchArgument('frame_id', default_value='RPLIDAR_F',
                               choices=['RPLIDAR_F', 'RPLIDAR_custom']),
         DeclareLaunchArgument('mounting_roll', default_value='0'),
         DeclareLaunchArgument('mounting_yaw', default_value='3.141592653589793'),
         DeclareLaunchArgument('filter_config', default_value=PathJoinSubstitution([
-            FindPackageShare('cat_bringup'), 'config', 'scan_filter.yaml'])),
+            FindPackageShare('cat_bringup'), 'config', PythonExpression([
+                "'scan_filter.yaml' if '", LaunchConfiguration('frame_id'),
+                "' == 'RPLIDAR_F' else 'scan_filter_custom.yaml'"])])),
         Node(
             package='sllidar_ros2', executable='sllidar_node',
             name='sllidar_node', output='screen',

@@ -90,16 +90,8 @@ roll=0、yaw=180°である。現URDFと
 VLP-16と後方RPLiDARの起動・機種選択・設定・専用依存は廃止した。
 旧取付値、由来と履歴の参照先は [保守記録](docs/maintenance.md) に残す。
 
-`RPLIDAR_F`（`rplidar_mount:=front`）の近距離除外は車体前方側270°を
-0.2 m未満、後方側90°を0.6 m未満とする。距離はLiDAR原点基準。
-`custom` は全周0.2 m未満とする。これはソフトウェアのマスク値であり、
-センサの近距離測定能力を保証する値ではない。
-
-`RPLIDAR_F` は車体に遮られる後方を未観測として扱うため、車体基準の後方90°を
-測距値にかかわらずNaNにする。フィルタはC++ドライバ内で適用し、`/scan`を直接出す。
-設定と校正時の無効化は[LiDARフィルタの正本](cat_bringup/README.md#lidar-filter)を参照。
-bringup引数 `rplidar_front_blind_rear_angle_deg`（既定90）で変更できるが、
-角度は実際の記録で検証する必要がある。customにはこの死角マスクを自動適用しない。
+車体前後の距離しきい値、死角マスクの起動引数、校正時のフィルタ無効化は
+[LiDARフィルタの正本](cat_bringup/README.md#lidar-filter)を参照する。
 
 地形処理と復帰navigationの現行契約は
 [recovery_navigation](../recovery_navigation/recovery_navigation/README.md) が所有する。

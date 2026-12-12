@@ -4,8 +4,8 @@ sllidar_node:
     sector_filter_enabled: true
     mounting_roll: 0.0
     mounting_yaw: 3.141592653589793
-    front_angle_deg: 270.0
-    # Distances are measured from the LiDAR origin. Custom uses 0.2 m all around.
-    front_min_range: 0.2
+    front_angle_deg: 250.0
+    # Distances are measured from the LiDAR origin.
+    front_min_range: 0.1
     rear_min_range: 0.6
-    blind_rear_angle_deg: 90.0
+    blind_rear_angle_deg: 0.0

@@ -257,8 +257,13 @@ RPLiDARは`sllidar_ros2`のC++内でマスクし、`/scan`を直接配信する�
 ドライバ単体ではfalse。変更は起動時に適用され、実行中の設定変更は行わない。
 
 距離・角度設定と座標式は[ドライバ契約](../../sllidar_ros2/README.md#optional-vehicle-sector-filter)を参照。
-frontはroll=0/yaw=pi、後方90度をNaN、前方270度は0.2 m未満をNaNとする。
-customは取付roll/yawを引き継ぎ、全周0.2 m未満をNaN、死角除外は0度。
+frontはroll=0/yaw=pi。車体基準で前方250°は0.1 m未満、真後ろを中心とする後方110°は
+0.6 m未満をNaNとする。距離はLiDAR原点から測る。
+距離にかかわらず後方を無効にする死角マスクは既定では0°で無効。
+必要な場合はbringupの `rplidar_front_blind_rear_angle_deg` または単体launchの
+`front_blind_rear_angle_deg` で指定する。
+customは取付roll/yawを引き継ぎ、既定の[カスタム設定](config/scan_filter_custom.yaml)で
+全周0.2 m未満をNaNとする。死角マスクは0°。
 取付値はlaunch引数でYAMLを上書きし、rear最小距離と死角もframeに応じて上書きする。
 `mounting_roll`/`mounting_yaw`は車体方向の判定だけに使い、配信座標・TFは変えない。
 

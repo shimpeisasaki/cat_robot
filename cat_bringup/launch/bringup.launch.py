@@ -39,9 +39,11 @@ def generate_launch_description():
         DeclareLaunchArgument('serial_port', default_value='/dev/rplidar'),
         DeclareLaunchArgument('rplidar_mount', default_value='front',
                               choices=['front', 'custom']),
-        DeclareLaunchArgument('rplidar_front_blind_rear_angle_deg', default_value='90.0'),
+        DeclareLaunchArgument('rplidar_front_blind_rear_angle_deg', default_value='0.0'),
         DeclareLaunchArgument('rplidar_filter_config', default_value=PathJoinSubstitution([
-            share, 'config', 'scan_filter.yaml'])),
+            share, 'config', PythonExpression([
+                "'scan_filter.yaml' if '", LaunchConfiguration('rplidar_mount'),
+                "' == 'front' else 'scan_filter_custom.yaml'"])])),
         DeclareLaunchArgument('rplidar_x', default_value='0.00319'),
         DeclareLaunchArgument('rplidar_y', default_value='0'),
         DeclareLaunchArgument('rplidar_z', default_value='0.25435'),
