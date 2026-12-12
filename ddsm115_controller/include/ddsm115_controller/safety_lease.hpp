@@ -28,6 +28,12 @@ public:
     return mode_;
   }
 
+  // A fail-safe BRAKE after trip/timeout must not sustain motor torque.
+  bool brake_requested(Clock::time_point now)
+  {
+    return mode(now) == 0 && acknowledged_;
+  }
+
 private:
   std::uint8_t mode_{0};
   bool acknowledged_{false};

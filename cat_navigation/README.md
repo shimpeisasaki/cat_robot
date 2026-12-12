@@ -28,7 +28,7 @@ mapping/navigationは`odom_pose_mode`を公開せず、VIOも平面構成。空�
 両入口とも`gnss_mode`は`off`、`rtk_source`は`cit`、mountは`front`が既定。
 画像は起動時OFFで、撮影有効化や購読だけではONにならない。
 
-`lidar_source` は `rplidar` のみ。RPLIDARは既定で `RPLIDAR_F`（前方3.19 mm、高さ254.35 mm）を使う。旧`rplidar_mount:=legacy`は`front`へ置き換える。`custom` は `rplidar_x/y/z/roll/yaw` を指定する。VLP-16・後方RPLiDARの選択は廃止した。取付校正とフィルタの正本は [機体README](../README.md#現行lidarと取付位置)、走行許可・停止・再armは [制御契約](../docs/control.md) を参照する。
+`lidar_source` は `rplidar` のみ。RPLIDARは既定で `RPLIDAR_F` を使う。旧`rplidar_mount:=legacy`は`front`へ置き換える。`custom` は `rplidar_x/y/z/roll/yaw` を指定する。VLP-16・後方RPLiDARの選択は廃止した。取付位置は [Cyber Cat の車体とセンサー配置](../cat_bringup/robot_layout.md)、フィルタは [機体README](../README.md#現行lidarと取付位置)、走行許可・停止・再armは [制御契約](../docs/control.md) を参照する。
 
 既定では `slam:=false` とし、以下のファイルをパッケージ内の `map/` から読み込む。
 
@@ -54,6 +54,10 @@ mapping/navigationは`odom_pose_mode`を公開せず、VIOも平面構成。空�
 ```bash
 ros2 service call /base_safety/arm std_srvs/srv/Trigger '{}'
 ```
+
+CyberGear機のプロファイルとモード操作は[CyberGearドライバ](../ddsm115_controller/CYBERGEAR.md)を参照。
+ローカル・グローバルcostmap、前方停止帯、衝突予測には
+[Cyber Catの車体外形](../cat_bringup/robot_layout.md#座標と寸法)を使用する。
 
 `arm` は走行許可のみを行う。Nav2のゴール送信やwaypoint巡回の開始は別操作である。停止にはジョイスティックのBボタンまたは `/base_safety/brake` を使用する。
 

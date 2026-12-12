@@ -63,3 +63,25 @@ TEST(SafetyLease, LateHeartbeatDoesNotHideExpiredLease)
   lease.receive(2, now + 500ms);
   EXPECT_EQ(lease.mode(now + 500ms), 0);
 }
+
+TEST(SafetyLease, BrakeRegulationRequiresAFreshExplicitBrake)
+{
+  SafetyLease lease(.3);
+  const auto now = SafetyLease::Clock::now();
+  EXPECT_FALSE(lease.brake_requested(now));
+  lease.receive(0, now);
+  EXPECT_TRUE(lease.brake_requested(now));
+  lease.receive(2, now + 1ms);
+  EXPECT_FALSE(lease.brake_requested(now + 1ms));
+  lease.receive(0, now + 2ms);
+  EXPECT_TRUE(lease.brake_requested(now + 2ms));
+  EXPECT_FALSE(lease.brake_requested(now + 303ms));
+  lease.receive(0, now + 304ms);
+  lease.trip();
+  EXPECT_FALSE(lease.brake_requested(now + 305ms));
+  lease.receive(1, now + 306ms);
+  EXPECT_FALSE(lease.brake_requested(now + 306ms));
+  lease.receive(0, now + 307ms);
+  lease.receive(255, now + 308ms);
+  EXPECT_FALSE(lease.brake_requested(now + 309ms));
+}

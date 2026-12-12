@@ -2,6 +2,7 @@
 
 正本実装は `cat_bringup/scripts/base_safety` と
 `ddsm115_controller/include/ddsm115_controller/safety_lease.hpp`。
+CyberGear固有の停止手順と設定は[CyberGearドライバ](../ddsm115_controller/CYBERGEAR.md)を参照。
 機体起動・実機操作は明示的に許可された場合だけ行う。以下は運用手順の記述である。
 
 ## 外部クライアントの契約

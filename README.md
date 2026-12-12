@@ -71,7 +71,9 @@ ros2 launch cat_bringup bringup.launch.py
 | `serial_number` | `10028118` | ZEDのシリアル番号 |
 | `enable_joystick`, `rviz` | `true` | 操作入力と表示 |
 | `enable_panorama` | `true` | 24方向のRGB画像を保存する撮影アクション。画像合成は行わない |
-| `robot_config` | パッケージ内の `robot.yaml` | 機体設定ファイル |
+| `base_motor` | `cybergear` | `cybergear` または `ddsm115` |
+| `cybergear_config` | パッケージ内の `cybergear.yaml` | [CyberGearの機体設定](ddsm115_controller/CYBERGEAR.md) |
+| `robot_config` | パッケージ内の `robot.yaml` | DDSM115の機体設定 |
 
 ZEDを使わない構成では、`use_zed:=false odom_source:=wheel` を指定する。ZEDとGNSSを使う構成には、それぞれのROSパッケージが必要である。GNSSは `gnss_mode:=standalone`、大学CITを使うRTKは **`gnss_mode:=rtk` の一設定**で有効にする。RTKはNTRIPクライアントと受信機への補正入力もまとめて起動する。松戸局へ切り替える場合は `rtk_source:=matsudo` を追加する。大学の認証情報はGit管理外の `~/.config/ublox_dgnss/ntrip_cit.json` から読む。必要に応じて `gnss_serial:=...` を指定する。`mapping.launch.py`・`navigation.launch.py`からも同じ引数を使える。インターネット接続が必要で、RTK Fixは実機未確認。GNSSデータのNav2への融合は、この起動には含まれない。
 
@@ -80,10 +82,8 @@ ZEDを使わない構成では、`use_zed:=false odom_source:=wheel` を指定�
 2D地図作成・自己位置推定・navigationは前方RPLiDARの `/scan` を使う。
 Horizonの起動、時刻対応、IMU補正とVIOの条件は [cat_bringup](cat_bringup/README.md) に記載する。
 
-`RPLIDAR_F` はbase_linkから **前方3.19 mm**、Y=0、高さ254.35 mm、
-roll=0、yaw=180°である。現URDFと
-[2026-11-05の採用校正](../robot_sensor_tests/docs/2026-11-05_calibration.md)
-に一致する。旧説明の33.19 mmは30 mm移動前の値であり、今回物理パラメーターは変更していない。
+`RPLIDAR_F` の取付位置および車体と各センサーの座標は
+[Cyber Cat の車体とセンサー配置](cat_bringup/robot_layout.md)を参照する。
 `custom` は `RPLIDAR_custom` フレームを使い、ドライバの `inverted` は `false` のまま、
 角度の反転はTFと車体セクタフィルタで扱う。
 

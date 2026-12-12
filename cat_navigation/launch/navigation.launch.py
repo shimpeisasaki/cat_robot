@@ -134,9 +134,9 @@ def generate_launch_description():
                               choices=['rplidar']),
         DeclareLaunchArgument('rplidar_mount', default_value='front',
                               choices=['front', 'custom']),
-        DeclareLaunchArgument('rplidar_x', default_value='0.00319'),
+        DeclareLaunchArgument('rplidar_x', default_value='0.10019'),
         DeclareLaunchArgument('rplidar_y', default_value='0'),
-        DeclareLaunchArgument('rplidar_z', default_value='0.25435'),
+        DeclareLaunchArgument('rplidar_z', default_value='0.260'),
         DeclareLaunchArgument('rplidar_roll', default_value='0'),
         DeclareLaunchArgument('rplidar_yaw', default_value='3.141592653589793'),
         DeclareLaunchArgument('localization_params_file', default_value=PathJoinSubstitution([
@@ -147,6 +147,11 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'slam_params_file',
             default_value=PathJoinSubstitution([share, 'config', 'slam_toolbox.yaml'])),
+        DeclareLaunchArgument('base_motor', default_value='cybergear',
+                              choices=['cybergear', 'ddsm115']),
+        DeclareLaunchArgument(
+            'cybergear_config',
+            default_value=PathJoinSubstitution([base_share, 'config', 'cybergear.yaml'])),
         DeclareLaunchArgument(
             'robot_config',
             default_value=PathJoinSubstitution([base_share, 'config', 'robot.yaml'])),
@@ -161,6 +166,8 @@ def generate_launch_description():
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 base_share, 'launch', 'bringup.launch.py'])),
             launch_arguments={
+                'base_motor': LaunchConfiguration('base_motor'),
+                'cybergear_config': LaunchConfiguration('cybergear_config'),
                 'robot_config': robot_config, 'manual_config': manual_config,
                 'zed_config': LaunchConfiguration('zed_config'),
                 'odom_source': LaunchConfiguration('odom_source'),

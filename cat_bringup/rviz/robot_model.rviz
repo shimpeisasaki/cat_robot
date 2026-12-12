@@ -1,0 +1,108 @@
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+  Property Tree Widget:
+    Splitter Ratio: 0.7
+- Class: rviz_common/Views
+  Name: Views
+Visualization Manager:
+  Class: ''
+  Displays:
+  - Alpha: 0.4
+    Cell Size: 0.1
+    Class: rviz_default_plugins/Grid
+    Enabled: true
+    Name: Ground grid (100 mm)
+    Plane: XY
+    Plane Cell Count: 12
+    Reference Frame: base_link
+    Value: true
+  - Class: rviz_default_plugins/RobotModel
+    Collision Enabled: false
+    Description Source: Topic
+    Description Topic:
+      Depth: 1
+      Durability Policy: Transient Local
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Value: /robot_description
+    Enabled: true
+    Links:
+      All Links Enabled: true
+      safety_footprint_link:
+        Value: false
+    Name: Cyber Cat
+    Value: true
+    Visual Enabled: true
+  - Class: rviz_default_plugins/TF
+    Enabled: true
+    Frames:
+      All Enabled: false
+      RPLIDAR_F:
+        Value: true
+      base_link:
+        Value: true
+      caster_link:
+        Value: true
+      gnss_antenna_link:
+        Value: true
+      livox_frame:
+        Value: true
+      livox_imu_link:
+        Value: true
+      zed_camera_center:
+        Value: false
+      zed_camera_link:
+        Value: false
+      zed_left_camera_frame:
+        Value: true
+      zed_left_camera_frame_optical:
+        Value: false
+      zed_right_camera_frame:
+        Value: false
+      zed_right_camera_frame_optical:
+        Value: false
+    Marker Scale: 0.18
+    Name: Mounting frames
+    Show Arrows: false
+    Show Axes: true
+    Show Names: true
+    Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 46; 49; 53
+    Fixed Frame: base_link
+    Frame Rate: 30
+  Name: root
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  - Class: rviz_default_plugins/Select
+  - Class: rviz_default_plugins/FocusCamera
+  - Class: rviz_default_plugins/Measure
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 1.85
+      Enable Stereo Rendering:
+        Value: false
+      Focal Point:
+        X: -0.10
+        Y: 0
+        Z: 0.26
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.45
+      Target Frame: base_link
+      Value: Orbit (rviz_default_plugins)
+      Yaw: 0.85
+    Saved: ~
+Window Geometry:
+  Height: 820
+  Width: 1220

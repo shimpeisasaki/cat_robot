@@ -6,7 +6,7 @@
 
 | パッケージ | 所有する責務 | 正本・設定 |
 | --- | --- | --- |
-| `ddsm115_controller` | シリアル通信、車輪駆動、車輪odom、手動曲率入力、driver lease | [README](../ddsm115_controller/README.md)、[保守ツール](../ddsm115_controller/tools/README.md) |
+| `ddsm115_controller` | DDSM115シリアル通信、CyberGear SocketCAN、車輪駆動、車輪odom、手動曲率入力、driver lease | [README](../ddsm115_controller/README.md)、[CyberGear](../ddsm115_controller/CYBERGEAR.md)、[DDSM115保守ツール](../ddsm115_controller/tools/README.md) |
 | `cat_bringup` | 機体モデル、センサー起動、Horizon時刻、IMU補正、VIO/wheel選択、安全指令選択 | [README](../cat_bringup/README.md)、`cat_bringup/config/`、[制御契約](control.md) |
 | `cat_control_interfaces` | brake/free/driveと指令元の構造化状態 | [`ControlState.msg`](../cat_control_interfaces/msg/ControlState.msg) |
 | `cat_capture` | RGB保存、撮影旋回とactionの寿命、画像時刻とodom metadata | [README](../cat_capture/README.md) |

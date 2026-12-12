@@ -37,6 +37,11 @@ target_link_libraries(base_driver motor_control)
 ament_target_dependencies(base_driver rclcpp geometry_msgs nav_msgs diagnostic_msgs std_msgs std_srvs)
 target_compile_features(base_driver PUBLIC cxx_std_17)
 
+add_executable(cybergear_base_driver src/cybergear_base_driver.cpp)
+target_include_directories(cybergear_base_driver PRIVATE include)
+ament_target_dependencies(cybergear_base_driver rclcpp geometry_msgs nav_msgs diagnostic_msgs std_msgs)
+target_compile_features(cybergear_base_driver PUBLIC cxx_std_17)
+
 add_executable(curvature_teleop src/curvature_teleop.cpp)
 ament_target_dependencies(curvature_teleop geometry_msgs rclcpp sensor_msgs)
 target_compile_features(curvature_teleop PUBLIC cxx_std_17)
@@ -48,6 +53,7 @@ install(TARGETS
   check_motor_channels
   set_motor_id
   base_driver
+  cybergear_base_driver
   curvature_teleop
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
@@ -72,6 +78,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_differential_drive test/test_differential_drive.cpp)
   target_include_directories(test_differential_drive PRIVATE include)
+  ament_add_gtest(test_cybergear_protocol test/test_cybergear_protocol.cpp)
+  target_include_directories(test_cybergear_protocol PRIVATE include)
+  target_compile_features(test_cybergear_protocol PUBLIC cxx_std_17)
   ament_add_gtest(test_safety_lease test/test_safety_lease.cpp)
   target_include_directories(test_safety_lease PRIVATE include)
   target_compile_features(test_safety_lease PUBLIC cxx_std_17)

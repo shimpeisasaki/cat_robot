@@ -33,6 +33,8 @@ unsetしてcolcon testを実施。62件中61件成功、明示opt-inの実機pow
 機体起動・設定・TF・センサ・停止制御の所有元です。
 起動方法、設定一覧、公開トピックは[リポジトリREADME](../README.md)を参照してください。
 
+CyberGear搭載機のCAN設定と起動方法は[CyberGearドライバ](../ddsm115_controller/CYBERGEAR.md)を参照。
+
 ## 3構成と設定の読み込み
 
 ビルド・起動順・入口ごとの選択方法は[現行起動手順](../docs/startup.md)を正本とします。
@@ -168,17 +170,10 @@ ROSなしの公式SDK単体でも、Normal/Standbyの両方から再現しまし
 | `/livox/imu_raw` | `sensor_msgs/msg/Imu` | SDK生値、加速度g単位 |
 | `/livox/imu` | `sensor_msgs/msg/Imu` | ジャイロバイアス補正済み、加速度m/s² |
 
-点群とIMUのframeは `livox_frame`。RVizもこのセンサー座標系で表示します。
-URDFには `base_link -> livox_frame` の固定ジョイントを追加しています。
-位置は `xyz=(-0.27096, 0, 0.43570)` m、姿勢は上下反転・下向き15.570度
-（`rpy=(180°, +15.570°, 0)`、前方向き）です。
-高さとpitchは2026-11-05の地面点群測定に基づく補正値です。
-同日のユーザー判断で今回の取付校正は採用済みです。rollは指定により180度、
-Xは壁評価が不合格のため従来値を維持しています。RPLIDAR_FのXは、
-30 mm移動後の更新漏れを修正してユーザー指定の+3.19 mmとしました。
-測定結果・採用条件・記録先は
-[取付校正の採用記録](../../robot_sensor_tests/docs/2026-11-05_calibration.md)を参照してください。
-機体bringupの `robot_state_publisher` がこのTFを配信します。
+点群とIMUメッセージのframeは `livox_frame`。機体bringupの
+`robot_state_publisher` は、レーザー原点 `livox_frame` と物理IMU原点
+`livox_imu_link` のTFを配信します。取付位置は
+[Cyber Cat の車体とセンサー配置](robot_layout.md)を参照してください。
 Horizon単体launchはセンサードライバ、IMU補正、任意のRVizを起動します。
 モデルと実機点群を一緒に表示する場合は以下を使います。
 

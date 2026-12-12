@@ -17,14 +17,14 @@ namespace ddsm115_controller
 class WheelOdometry
 {
 public:
-  explicit WheelOdometry(rclcpp::Node & node)
+  explicit WheelOdometry(rclcpp::Node & node, bool use_legacy_defaults = true)
   : node_(node)
   {
-    base_ = node.declare_parameter("wheel_base", 0.208);
-    radius_ = node.declare_parameter("R_wheel", 0.05065);
-    left_direction_ = node.declare_parameter("left_direction", -1);
-    right_direction_ = node.declare_parameter("right_direction", 1);
-    offset_ = node.declare_parameter("rpm_feedback_offset", 0.5);
+    base_ = node.declare_parameter("wheel_base", use_legacy_defaults ? 0.208 : 0.0);
+    radius_ = node.declare_parameter("R_wheel", use_legacy_defaults ? 0.05065 : 0.0);
+    left_direction_ = node.declare_parameter("left_direction", use_legacy_defaults ? -1 : 0);
+    right_direction_ = node.declare_parameter("right_direction", use_legacy_defaults ? 1 : 0);
+    offset_ = node.declare_parameter("rpm_feedback_offset", use_legacy_defaults ? 0.5 : 0.0);
     frame_ = node.declare_parameter("odom_frame", std::string("odom"));
     child_ = node.declare_parameter("base_frame", std::string("base_link"));
     pose_xy_ = node.declare_parameter("pose_xy_covariance", 0.01);
@@ -46,17 +46,25 @@ public:
 
   std::optional<std::pair<int16_t, int16_t>> command(const geometry_msgs::msg::Twist & msg) const
   {
+    const auto rpm = limited_command(msg, 330.0);
+    if (!rpm) {return std::nullopt;}
+    return std::pair<int16_t, int16_t>{std::lround(rpm->first), std::lround(rpm->second)};
+  }
+
+  std::optional<std::pair<double, double>> limited_command(
+    const geometry_msgs::msg::Twist & msg, double maximum_rpm) const
+  {
     for (double v : {msg.linear.x, msg.linear.y, msg.linear.z,
         msg.angular.x, msg.angular.y, msg.angular.z})
     {
       if (!std::isfinite(v)) {return std::nullopt;}
     }
-    const auto rpm = twist_to_wheel_rpm(msg.linear.x, msg.angular.z, base_, radius_);
-    return std::pair<int16_t, int16_t>{
-      std::lround(rpm.first) * left_direction_, std::lround(rpm.second) * right_direction_};
+    const auto rpm = twist_to_wheel_rpm(msg.linear.x, msg.angular.z, base_, radius_, maximum_rpm);
+    if (!std::isfinite(rpm.first) || !std::isfinite(rpm.second)) {return std::nullopt;}
+    return std::pair<double, double>{rpm.first * left_direction_, rpm.second * right_direction_};
   }
 
-  void update(int left, int right, bool healthy, std::chrono::steady_clock::time_point t)
+  void update(double left, double right, bool healthy, std::chrono::steady_clock::time_point t)
   {
     const double dt = std::chrono::duration<double>(t - last_).count();
     last_ = t;

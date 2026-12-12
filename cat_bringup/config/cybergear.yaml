@@ -1,0 +1,16 @@
+base_driver:
+  ros__parameters:
+    can_interface: can0
+    host_can_id: 0
+    left_motor_id: 1
+    right_motor_id: 2
+    # Nominal Cyber Cat dimensions. Confirm rolling radius with ground odometry.
+    wheel_base: 0.292
+    R_wheel: 0.075
+    # Forward direction confirmed with both wheels suspended.
+    left_direction: -1
+    right_direction: 1
+    rpm_feedback_offset: 0.0
+    max_speed_rad_s: 13.333333333333
+    current_limit_a: 1.0
+    allow_drive: true

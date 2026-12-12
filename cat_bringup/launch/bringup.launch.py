@@ -19,6 +19,12 @@ def rplidar_mount_value(argument, front):
 def generate_launch_description():
     share = FindPackageShare('cat_bringup')
     robot_config = LaunchConfiguration('robot_config')
+
+    def use_motor(backend):
+        return IfCondition(PythonExpression([
+            "'", LaunchConfiguration('use_base'), "' == 'true' and '",
+            LaunchConfiguration('base_motor'), "' == '", backend, "'"]))
+
     manual_config = LaunchConfiguration('manual_config')
     model = PathJoinSubstitution([share, 'urdf', 'experiment_robot.urdf.xacro'])
     rplidar_roll = rplidar_mount_value('rplidar_roll', '0')
@@ -27,6 +33,10 @@ def generate_launch_description():
         "'RPLIDAR_F' if '", LaunchConfiguration('rplidar_mount'),
         "' == 'front' else 'RPLIDAR_custom'"])
     return LaunchDescription([
+        DeclareLaunchArgument('base_motor', default_value='cybergear',
+                              choices=['cybergear', 'ddsm115']),
+        DeclareLaunchArgument('cybergear_config', default_value=PathJoinSubstitution([
+            share, 'config', 'cybergear.yaml'])),
         DeclareLaunchArgument('use_base', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('use_zed', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('odom_source', default_value='vio', choices=['vio', 'wheel']),
@@ -44,9 +54,9 @@ def generate_launch_description():
             share, 'config', PythonExpression([
                 "'scan_filter.yaml' if '", LaunchConfiguration('rplidar_mount'),
                 "' == 'front' else 'scan_filter_custom.yaml'"])])),
-        DeclareLaunchArgument('rplidar_x', default_value='0.00319'),
+        DeclareLaunchArgument('rplidar_x', default_value='0.10019'),
         DeclareLaunchArgument('rplidar_y', default_value='0'),
-        DeclareLaunchArgument('rplidar_z', default_value='0.25435'),
+        DeclareLaunchArgument('rplidar_z', default_value='0.260'),
         DeclareLaunchArgument('rplidar_roll', default_value='0'),
         DeclareLaunchArgument('rplidar_yaw', default_value='3.141592653589793'),
         DeclareLaunchArgument('require_navigation', default_value='false'),
@@ -87,7 +97,11 @@ def generate_launch_description():
                  'require_safety_heartbeat': True,
                  'enable_motor_tools': ParameterValue(LaunchConfiguration('enable_motor_tools'), value_type=bool)}],
              output='screen', respawn=True, respawn_delay=2.0,
-             condition=IfCondition(LaunchConfiguration('use_base'))),
+             condition=use_motor('ddsm115')),
+        Node(package='ddsm115_controller', executable='cybergear_base_driver',
+             name='base_driver', parameters=[LaunchConfiguration('cybergear_config')],
+             output='screen', respawn=True, respawn_delay=2.0,
+             condition=use_motor('cybergear')),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 share, 'launch', 'odometry.launch.py'])),
