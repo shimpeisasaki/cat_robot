@@ -32,8 +32,8 @@ ZED-M の TF は既定で左レンズ原点だけを RViz に表示する。ZED-
 | 基準点 | `base_link` からの XYZ（mm） | RPY（度） |
 | --- | --- | --- |
 | RPLiDAR S1 `RPLIDAR_F` | (100.19, 0, 260) | (0, 0, 180) |
-| Horizon レーザー `livox_frame` | (43.542, 0, 321.532) | (180, 25.4, 0) |
-| Horizon IMU `livox_imu_link` | (-15.898, 22.26, 301.855) | (180, 25.4, 0) |
+| Horizon レーザー `livox_frame` | (43.542, 0, 301.020) | (178.9437, 9.3766, 0) |
+| Horizon IMU `livox_imu_link` | (-8.223, 21.459, 265.303) | (178.9437, 9.3766, 0) |
 | ZED-M 左レンズ `zed_left_camera_frame` | (24.501, 31.5, 400.399) | (0, 25.4, 0) |
 | GNSS `gnss_antenna_link` | (0, 0, 514) | (0, 0, 0) |
 | キャスター旋回軸 `caster_link` | (-300, 0, 140) | (0, 0, 0) |
@@ -43,17 +43,41 @@ ZED-M の筐体メッシュと、`zed_camera_link` 以下の中心・左右カ�
 の `zedm` 定義を使う。ベースラインは 63 mm、マウントからレンズ中心までの高さは 13.25 mm。
 Cyber Cat に固有の `base_link → zed_camera_link` は、指定の左レンズ座標と
 下向き 25.4°から `zed_mount_joint` で逆算する。
-RPLiDAR の yaw、Horizon の roll と yaw は既存の向きを採用した。
+RPLiDAR の yaw は既存の向きを使う。Horizon の高さ・roll・pitch は
+[床面校正](#horizonの床面校正)で更新した。
 
 左右駆動輪の中心間距離は 292 mm。タイヤ外径は指定値の 150 mm（半径 75 mm）を使い、
 CAD の外径は約 152 mm、タイヤ幅は 25 mm。キャスターは後方への偏心 35 mm、車輪径 100 mm。
 ホイールオドメトリには、モータードライバ側で確認した有効転がり半径を使う。
 
-`/livox/lidar` のフレームは `livox_frame`。ドライバはオプトインの `/livox/imu` にも
-現状 `livox_frame` を設定するため、`livox_imu_link` は物理取付位置を表す TF として使う。
+`/livox/lidar` とオプトインの `/livox/imu` のメッセージフレームは `livox_frame`。
+`livox_imu_link` は筐体内の物理位置を表す固定子フレームで、レーザー原点からのCADオフセットを保持する。
 CAD の車体水平範囲は前後 −450〜+186 mm、GNSS を含む最大幅は約346 mm。
 Cyber Cat の衝突判定は `base_link` で X=−0.450〜+0.190 m、Y=±0.175 m の
 外接矩形を使う。URDF の赤い表示はこの矩形。Nav2 の各辺1 cmの余裕込みでは
 X=−0.460〜+0.200 m、幅0.370 m。前方の停止帯は X=0.165〜0.440 m、
-Y=±0.190 m。これらは CAD に基づく設定で、障害物との停止距離とセンサー外部校正は実機で未確認。
+Y=±0.190 m。これらは CAD に基づく設定で、障害物との停止距離は実機で未確認。
 旧車体の測定・採用条件は[校正記録](../../robot_sensor_tests/docs/2026-11-05_calibration.md)に残す。
+
+## Horizonの床面校正
+
+2026-12-12、静止したCyber Catを2か所で測定した。以前のレーザー取付値は
+Z=321.532 mm、roll=180°、pitch=25.4°。最初の場所でこのTFを使った2回は、床面の支持率が不足した。
+静止IMUから得た約9°のpitchを仮の初期値とし、床面領域を調整して再測定した。
+床面の支持率と検証誤差の判定基準は維持した。
+
+| 場所 | 合格数 | Z（mm） | roll（度） | pitch（度） | 検証時の床面誤差 P95 の最大値（mm） |
+| --- | --- | --- | --- | --- | --- | --- |
+| 最初の場所 | 2 | 304.153〜304.876 | 178.7504〜178.7586 | 9.4767〜9.5104 | 10.92 |
+| 移動先 | 2 | 300.966〜301.075 | 178.9430〜178.9444 | 9.3695〜9.3838 | 8.46 |
+
+ユーザーの指示で、移動先で合格した2回の平均を採用した。X・Y・yawには従来の取付値を使う。
+壁面はXの評価に必要な広がりを確保できず、床面から得られた項目を採用した。
+校正手順は[robot_sensor_tests](../../robot_sensor_tests/docs/cyber_cat_calibration.md#horizonの高さrollpitch)を参照する。
+ワークスペースの `log/cyber_cat_horizon_mount.gVyLGL/`、
+`log/cyber_cat_horizon_mount_imu_prior.DA29UJ/`、`log/cyber_cat_horizon_mount_second_site.VUmPM8/` に
+使用設定、完全SHAと差分、実行コマンド、測定ID、判定と終了コードを保存した。
+記録された点群と判定は `data/robot_sensor_tests/cyber_cat/horizon_ground/` にある。
+採用後の固定TFで、両地点の合格4セッションの検証用点群をオフラインで再評価した。
+全セッションが合格し、床面誤差の P95 は最大11.68 mmだった。
+検証ログは `log/cyber_cat_horizon_mount_adopt.b4amLQ/` にある。

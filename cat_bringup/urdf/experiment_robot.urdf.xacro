@@ -11,7 +11,6 @@
   <xacro:property name="wheel_radius" value="0.075"/>
   <xacro:property name="wheel_width" value="0.025"/>
   <xacro:property name="track_width" value="0.292"/>
-  <xacro:property name="sensor_pitch" value="${25.4*pi/180}"/>
 
   <material name="body_blue"><color rgba="0.10 0.35 0.80 1.0"/></material>
   <material name="wheel_black"><color rgba="0.04 0.04 0.04 1.0"/></material>
@@ -104,7 +103,7 @@
     </joint>
   </xacro:if>
 
-  <!-- Horizon laser origin. Positive pitch tilts the forward axis down. -->
+  <!-- Horizon laser origin from the 2026-12-12 floor calibration. -->
   <link name="livox_frame">
     <visual>
       <geometry><mesh filename="package://cat_bringup/meshes/cyber_cat_horizon.stl"/></geometry>
@@ -113,14 +112,14 @@
   </link>
   <joint name="horizon_joint" type="fixed">
     <parent link="base_link"/><child link="livox_frame"/>
-    <origin xyz="0.043542 0 0.321532" rpy="${pi} ${sensor_pitch} 0"/>
+    <origin xyz="0.043542 0 0.301020" rpy="${178.9437*pi/180} ${9.3766*pi/180} 0"/>
   </joint>
 
-  <!-- Physical IMU origin. The Livox driver's IMU message still uses livox_frame. -->
+  <!-- Physical IMU offset in the Horizon housing. The driver publishes IMU messages in livox_frame. -->
   <link name="livox_imu_link"/>
   <joint name="horizon_imu_joint" type="fixed">
-    <parent link="base_link"/><child link="livox_imu_link"/>
-    <origin xyz="-0.015898 0.02226 0.301855" rpy="${pi} ${sensor_pitch} 0"/>
+    <parent link="livox_frame"/><child link="livox_imu_link"/>
+    <origin xyz="-0.045254093 -0.022260000 0.043270833" rpy="0 0 0"/>
   </joint>
 
   <xacro:if value="$(arg use_zed)">
@@ -128,16 +127,17 @@
          lens origin to the mounting point using the vendor Xacro offsets. -->
     <xacro:property name="zed_center_height" value="0.01325"/>
     <xacro:property name="zed_half_baseline" value="0.0315"/>
+    <xacro:property name="zed_pitch" value="${25.4*pi/180}"/>
     <xacro:include filename="$(find zed_description)/urdf/zed_macro.urdf.xacro"/>
     <xacro:zed_camera name="zed" model="zedm" enable_gnss="false">
       <origin xyz="0 0 0" rpy="0 0 0"/>
     </xacro:zed_camera>
     <joint name="zed_mount_joint" type="fixed">
       <parent link="base_link"/><child link="zed_camera_link"/>
-      <origin xyz="${0.024501-zed_center_height*sin(sensor_pitch)}
+      <origin xyz="${0.024501-zed_center_height*sin(zed_pitch)}
                    ${0.0315-zed_half_baseline}
-                   ${0.400399-zed_center_height*cos(sensor_pitch)}"
-              rpy="0 ${sensor_pitch} 0"/>
+                   ${0.400399-zed_center_height*cos(zed_pitch)}"
+              rpy="0 ${zed_pitch} 0"/>
     </joint>
   </xacro:if>
 
