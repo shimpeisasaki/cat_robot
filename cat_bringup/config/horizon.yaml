@@ -4,6 +4,8 @@ horizon_driver:
     # by this official driver. Standard PointCloud2 consumers can read x/y/z.
     xfer_format: 0
     multi_topic: 0
+    # ZED supplies the normal robot IMU; Livox IMU is opt-in.
+    enable_imu: false
     data_src: 0
     publish_freq: 10.0
     output_data_type: 0

@@ -68,8 +68,9 @@ def generate_launch_description():
             share, 'config', 'horizon.yaml'])),
         DeclareLaunchArgument('horizon_user_config', default_value=PathJoinSubstitution([
             share, 'config', 'horizon.json'])),
+        DeclareLaunchArgument('horizon_enable_imu', default_value='', choices=['', 'true', 'false']),
         DeclareLaunchArgument('horizon_imu_calibration', default_value=PathJoinSubstitution([
-            share, 'config', 'horizon_imu.yaml'])),
+            FindPackageShare('livox_ros2_driver'), 'config', 'horizon_imu_3WEDH7600100051.yaml'])),
         DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('enable_joystick', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('enable_panorama', default_value='true', choices=['true', 'false']),
@@ -172,6 +173,7 @@ def generate_launch_description():
                 'config': LaunchConfiguration('horizon_config'),
                 'user_config': LaunchConfiguration('horizon_user_config'),
                 'imu_calibration': LaunchConfiguration('horizon_imu_calibration'),
+                'enable_imu': LaunchConfiguration('horizon_enable_imu'),
                 'show_rviz': 'false',
             }.items()),
         IncludeLaunchDescription(

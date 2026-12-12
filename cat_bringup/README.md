@@ -4,8 +4,10 @@
 `bringup.launch.py odom_source:=vio odom_pose_mode:=spatial` を追加。
 統合起動は [recovery_explorationの実機手順](../../recovery_exploration/HARDWARE_EXPLORATION.md)。
 既定は従来どおりHorizonのセンサー時刻保持、オドメトリの平面化。
-host_offsetでは元入力を `/livox/lidar_sensor_raw`・`/livox/imu_sensor_raw` に残し、
-点群とIMUへ共通の固定offsetを適用する。1秒の初期化後も時計の飛び・逆行を監視し、
+host_offsetではLivoxドライバ内で点群の時刻を補正し、IMU有効時は同じ固定offsetを使う。
+Livox IMUは既定無効。通常は点群だけを使い、姿勢の基準はZED VIOから得る。
+`enable_imu:=true` のときだけdriverがSI変換・センサー固有のbias・分散まで適用して `/livox/imu` を出す。
+独立time bridgeと生点群・生IMUの二重配信は通常launchから外した。1秒の初期化後も時計の飛び・逆行を監視し、
 配信開始後の異常時は再起動まで配信を停止する。受信時刻に基づく近似であり外部時刻同期ではない。
 spatialはZED VIO専用で、SDKの重力基準WORLD姿勢
 `/zed/zed_node/pose_with_covariance` を使う。カメラ相対の `/zed/zed_node/odom` は
@@ -16,7 +18,7 @@ WORLD poseの共分散配信を有効にし、速度は変換後base姿勢の差
 2026-11-11、カメラ相対odomを重力基準と扱い平地を12度の坂と誤判定する不具合を修正した。
 校正済みHorizonの取付TFと地面判定しきい値は変更していない。
 ZEDの実取付ずれの測定は別作業で、校正テストは `robot_sensor_tests` に置く。
-坂での推定精度は実機未検証。時刻bridge/VIO停止後は機体を止めてstack全体を再起動する。
+坂での推定精度は実機未検証。時計異常/VIO停止後は機体を止めてstack全体を再起動する。
 
 2026-11-10のオフライン確認：cat_bringupをfocused buildし、`CAT_TEST_HORIZON` を
 unsetしてcolcon testを実施。62件中61件成功、明示opt-inの実機power試験1件はskip。
@@ -167,12 +169,10 @@ ROSなしの公式SDK単体でも、Normal/Standbyの両方から再現しまし
 | トピック | 型 | 設定 |
 |---|---|---|
 | `/livox/lidar` | `sensor_msgs/msg/PointCloud2` | 10 Hz、x/y/z/intensity/tag/line |
-| `/livox/imu_raw` | `sensor_msgs/msg/Imu` | SDK生値、加速度g単位 |
-| `/livox/imu` | `sensor_msgs/msg/Imu` | ジャイロバイアス補正済み、加速度m/s² |
+| `/livox/imu` | `sensor_msgs/msg/Imu` | 既定配信なし。`enable_imu:=true` 時のみ、bias・分散適用済みSI、約200Hz |
 
-点群とIMUメッセージのframeは `livox_frame`。機体bringupの
-`robot_state_publisher` は、レーザー原点 `livox_frame` と物理IMU原点
-`livox_imu_link` のTFを配信します。取付位置は
+機体bringupの `robot_state_publisher` が、レーザー原点 `livox_frame` と物理IMU原点
+`livox_imu_link` のTFを配信します。取付位置とIMUメッセージのフレームの扱いは
 [Cyber Cat の車体とセンサー配置](robot_layout.md)を参照してください。
 Horizon単体launchはセンサードライバ、IMU補正、任意のRVizを起動します。
 モデルと実機点群を一緒に表示する場合は以下を使います。
@@ -188,27 +188,32 @@ ros2 launch cat_bringup bringup.launch.py use_base:=false use_zed:=false \
 停止時のStandby確認はHorizon単体launchと共通です。
 cat_bringupは点群・IMU・TFまでを担当し、地形処理やNav2のアルゴリズムは所有しません。
 
-公式ドライバの生の時刻を保持しています。今回の未同期機ではstampが
-機体起動からの相対時刻でした。後続の地形検出に接続する際は、ROS時刻への
-対応付けまたはセンサー時刻同期が必要です。取付TFは上記URDFを使用します。
-`horizon_imu` が公式IMUの加速度をgからm/s²へ変換し、
-`config/horizon_imu.yaml` のジャイロバイアスを引きます。
-補正後も重力は残し、姿勢は未推定として `orientation_covariance[0]=-1` を設定します。
-生値と補正後は同じセンサー時刻を保持するため、ROS時刻との同期は別途必要です。
-`imu_calibration:=...` で別の校正YAMLを指定できます。
+`timestamp_mode:=sensor`（既定）は測定のセンサー時刻を保持し、
+`host_offset` はドライバ内でROS時刻へ対応付けます。
+通常の探索callerは `timestamp_mode:=host_offset` を指定します。
+`/livox/lidar` は点群先頭packet時刻、IMU有効時の `/livox/imu` は各IMU測定時刻です。
+ドライバが加速度SI変換、センサー固有のgyro bias減算、校正分散設定を一度だけ行います。
+加速度の重力は保持し、姿勢未推定として `orientation_covariance[0]=-1` を設定します。
 
-静止ジャイロ校正は、Horizonを固定したまま以下を実行します。
-60秒ウォームアップ、60秒校正、30秒検証を行い、生CSV・統計JSON・
-校正YAMLを指定した新規ディレクトリへ保存します。合格したYAMLのみを
-`config/horizon_imu.yaml` に反映し、Horizon launchを再起動します。
+採用済み校正はdriver packageの `config/horizon_imu_3WEDH7600100051.yaml` に移しました。
+数値と取付TFは変更していません。`imu_calibration:=...` はdriver所有の別profileを渡す引数です。
+IMU有効時は、校正profileのbroadcast codeと実センサーが違う場合に配信を停止します。
+`horizon_imu`・`horizon_time_bridge` とCAT側校正ツール・旧設定は撤去しました。
+通常はdriver一つが `/livox/lidar` とhost_offset時の `/livox/time_status` を配信し、
+中間の `/livox/imu_si` や旧 `*_raw` は配信しません。任意のRVizだけ追加できます。
 
-```bash
-ros2 run cat_bringup horizon_imu_calibrate --output data/horizon_imu/NEW_SESSION
-```
-
-倒立でもジャイロの静止バイアスは測定できます。重力を加速度バイアスと
-取り違えないため、加速度の平均は引きません。単一姿勢でのこの校正では、
-加速度の3軸バイアス・感度・軸間ずれやIMU/LiDAR間の外部パラメータは求めません。
+時計判定・観測位置・状態JSON/QoS・単一センサー制約と再校正手順は
+[driverの正本](../../livox_ros2_driver/TIME_UNITS.md)を参照してください。
+IMUを使うときは `enable_imu:=true`、再校正ではさらに `apply_imu_calibration:=false` を指定します。
+既定値は `config/horizon.yaml` の `enable_imu: false`。launch引数は指定時だけこれを上書きします。
+親bringupでは `horizon_enable_imu:=true` で有効化できます。
+IMU無効時のhost_offsetは点群packetのSDK受信時刻を使って初期化し、IMUを待ちません。
+点群の約100msの集約遅延はstampへ保持します。両modeの結果は
+[既定IMU無効化の検証](../../livox_ros2_driver/validation/imu_optional_20261119.md)を参照してください。
+実測による再校正・校正値の採用は別操作です。
+異常後は機体を停止してstack全体を再起動します。
+今回の直接配信化の結果は[検証記録](../../livox_ros2_driver/validation/imu_direct_20261119.md)、
+以前の2ノード構成の結果は[旧移植記録](../docs/validation/livox_driver_time_units_20261119.md)に残します。
 
 2026-11-03の静止校正: Horizon `3WEDH7600100051` を机上で倒立させ、
 校正3,019サンプル、別区間の検証1,512サンプルで合格しました。
@@ -227,7 +232,7 @@ RVizの起動と点群subscriptionも確認済み。地形検出精度の検証�
 ローカル修正: 公式ドライバのSIGINTハンドラがSDK・受信スレッドの終了前に
 `exit()` して実機接続時のCtrl+Cでクラッシュしたため、ROS 2標準の
 シグナル処理を使い、受信待ちを解除してスレッド終了後にSDKを破棄するよう
-修正しています。点群・IMUのデータ処理は公式実装を維持しています。
+修正しています。当時の点群・IMUのデータ処理は公式実装のままでした。
 修正後は10秒の再受信（点群93件・IMU467件、両方 `livox_frame`）と
 Ctrl+C正常終了を確認し、対象機未接続で受信待ち中の正常終了も確認しました。
 

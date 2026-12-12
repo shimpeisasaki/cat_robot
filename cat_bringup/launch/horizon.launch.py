@@ -6,37 +6,37 @@ from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def setup(context):
     values = context.launch_configurations
-    mapped = values['timestamp_mode'] == 'host_offset'
     if values['timestamp_mode'] not in ('sensor', 'host_offset'):
         raise ValueError('timestamp_mode must be sensor or host_offset')
     share = FindPackageShare('cat_bringup')
+    parameters = {
+        'user_config_path': LaunchConfiguration('user_config'),
+        'timestamp_mode': values['timestamp_mode'],
+        'imu_acceleration_unit': 'm_s2',
+        'imu_calibration_enabled': ParameterValue(
+            LaunchConfiguration('apply_imu_calibration'), value_type=bool),
+    }
+    enable_imu = values.get('enable_imu', '')
+    if enable_imu not in ('', 'true', 'false'):
+        raise ValueError('enable_imu must be true or false')
+    if enable_imu:
+        parameters['enable_imu'] = enable_imu == 'true'
     nodes = [
         Node(
             package='livox_ros2_driver', executable='livox_ros2_driver_node',
             name='horizon_driver', output='screen',
             sigterm_timeout='8',
-            remappings=[('livox/imu', '/livox/imu_sensor_raw' if mapped else '/livox/imu_raw'),
-                        ('livox/lidar', '/livox/lidar_sensor_raw' if mapped else '/livox/lidar')],
-            parameters=[LaunchConfiguration('config'), {
-                'user_config_path': LaunchConfiguration('user_config'),
-            }]),
-        Node(
-            package='cat_bringup', executable='horizon_imu',
-            name='horizon_imu', output='screen',
-            additional_env={'PYTHONNOUSERSITE': '1'},
-            parameters=[LaunchConfiguration('imu_calibration')]),
+            parameters=[LaunchConfiguration('config'), LaunchConfiguration('imu_calibration'), parameters]),
         Node(
             package='rviz2', executable='rviz2', name='horizon_rviz', output='screen',
             arguments=['-d', PathJoinSubstitution([share, 'rviz', 'horizon.rviz'])],
             condition=IfCondition(LaunchConfiguration('show_rviz'))),
     ]
-    if mapped:
-        nodes.append(Node(package='cat_bringup', executable='horizon_time_bridge',
-                          output='screen', additional_env={'PYTHONNOUSERSITE': '1'}))
     return nodes
 
 
@@ -51,6 +51,10 @@ def generate_launch_description():
         DeclareLaunchArgument('timestamp_mode', default_value='sensor',
                               choices=['sensor', 'host_offset']),
         DeclareLaunchArgument('imu_calibration', default_value=PathJoinSubstitution([
-            share, 'config', 'horizon_imu.yaml'])),
+            FindPackageShare('livox_ros2_driver'), 'config', 'horizon_imu_3WEDH7600100051.yaml'])),
+        DeclareLaunchArgument('enable_imu', default_value='', choices=['', 'true', 'false'],
+                              description='Override enable_imu in config; empty uses config (default false)'),
+        DeclareLaunchArgument('apply_imu_calibration', default_value='true',
+                              choices=['true', 'false']),
         OpaqueFunction(function=setup),
     ])

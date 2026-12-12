@@ -35,6 +35,11 @@ Horizonを使用する場合は別途`livox_ros2_driver`・`livox_interfaces`・
 必要です。既存Livox SDKがないとvendorの通常buildは外部取得を行います。
 依存導入を禁止した今回のfresh検証ではこれらを対象に含めず、旧installも借用していません。
 Horizonの導入・起動条件は[cat_bringup](../cat_bringup/README.md#livox-horizon-単体起動)を参照してください。
+Livox IMUは既定で取得・処理・配信を無効にし、Horizonは通常、点群用として使います。
+ZEDのIMU/VIO入力はこの設定とは独立です。必要時はHorizon単体launchの
+`enable_imu:=true`、親bringupの `horizon_enable_imu:=true` で有効化できます。
+設定ファイルの既定値・配信topic・点群だけの時刻補正・再校正手順は
+[Livoxドライバの利用仕様](../../livox_ros2_driver/TIME_UNITS.md)を正本とします。
 Horizon経路まで受け入れ済みとは扱いません。
 
 各運用端末でも、workspace rootでHumble、上記installの順にsourceします。

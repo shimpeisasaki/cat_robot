@@ -6,7 +6,7 @@
             "enable_fan": true,
             "return_mode": 0,
             "coordinate": 0,
-            "imu_rate": 1,
+            "imu_rate": 0,
             "extrinsic_parameter_source": 0
         }
     ],
