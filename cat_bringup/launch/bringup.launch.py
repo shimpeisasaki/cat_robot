@@ -186,6 +186,8 @@ def generate_launch_description():
             launch_arguments={'rtk_source': LaunchConfiguration('rtk_source'),
                               'frame_id': 'gnss_antenna_link',
                               'device_serial_string': LaunchConfiguration('gnss_serial')}.items()),
+        Node(package='cat_bringup', executable='rviz_polar_grid', name='rviz_polar_grid',
+             condition=IfCondition(LaunchConfiguration('rviz'))),
         Node(package='rviz2', executable='rviz2', output='screen',
              arguments=['-d', PathJoinSubstitution([
                  share, 'rviz', 'experiment_robot.rviz'])],

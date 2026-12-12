@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Publish distance rings and horizontal bearing lines for RViz."""
+import math
+
+from geometry_msgs.msg import Point
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from std_msgs.msg import ColorRGBA
+from visualization_msgs.msg import Marker, MarkerArray
+
+
+def polar_grid():
+    markers = []
+    grid_height = 0.015
+    max_radius = 5.0
+
+    def marker(kind, color):
+        item = Marker(type=kind, action=Marker.ADD, id=len(markers), ns='polar_grid')
+        item.header.frame_id = 'base_link'
+        item.pose.orientation.w = 1.0
+        item.frame_locked = True
+        item.color = ColorRGBA(r=color[0], g=color[1], b=color[2], a=color[3])
+        markers.append(item)
+        return item
+
+    def label(text, x, y, color):
+        item = marker(Marker.TEXT_VIEW_FACING, color)
+        item.pose.position = Point(x=x, y=y, z=0.07)
+        item.scale.z = 0.13
+        item.text = text
+
+    circle_segments = 120
+    circle = [(math.cos(i * math.tau / circle_segments), math.sin(i * math.tau / circle_segments))
+              for i in range(circle_segments)]
+    for half_metre in range(1, int(2 * max_radius) + 1):
+        radius = half_metre / 2.0
+        major = half_metre % 2 == 0 or half_metre == 1
+        ring = marker(Marker.LINE_STRIP, (0.18, 0.78, 0.88, 0.82 if major else 0.40))
+        ring.scale.x = 0.017 if major else 0.010
+        ring.points = [Point(x=radius * x, y=radius * y, z=grid_height) for x, y in circle]
+        ring.points.append(ring.points[0])
+        if major:
+            label(f'{radius:g} m', -radius, 0.0, (0.65, 0.96, 1.0, 1.0))
+
+    rays = marker(Marker.LINE_LIST, (0.98, 0.72, 0.29, 0.56))
+    rays.scale.x = 0.012
+    for degrees in range(-90, 91, 15):
+        angle = math.radians(degrees)
+        x, y = math.cos(angle), math.sin(angle)
+        rays.points.extend([Point(z=grid_height), Point(x=max_radius * x, y=max_radius * y, z=grid_height)])
+        label(f'{degrees:+d}°' if degrees else '0°', 2.25 * x, 2.25 * y, (1.0, 0.85, 0.54, 1.0))
+    return MarkerArray(markers=markers)
+
+
+def main():
+    rclpy.init()
+    node = Node('rviz_polar_grid')
+    try:
+        publisher = node.create_publisher(MarkerArray, '/rviz/polar_grid', QoSProfile(
+            depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        publisher.publish(polar_grid())
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

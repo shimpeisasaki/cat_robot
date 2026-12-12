@@ -185,6 +185,9 @@ ros2 launch cat_bringup bringup.launch.py use_base:=false use_zed:=false \
 
 この構成ではRVizの固定座標系は `base_link`、`Horizon points` が
 `/livox/lidar` を購読し、URDFの反転・傾斜を反映して表示します。
+`Range and bearing` は `base_link` を中心に、床面へ投影した水平距離を0.5 m間隔で5 mまで、
+水平角を正面0°・左が正として−90°から+90°まで15°間隔で表示します。
+点群の距離と方位を目視で比較でき、RVizのDisplaysから表示を切り替えられます。
 停止時のStandby確認はHorizon単体launchと共通です。
 cat_bringupは点群・IMU・TFまでを担当し、地形処理やNav2のアルゴリズムは所有しません。
 
