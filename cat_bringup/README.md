@@ -195,8 +195,9 @@ cat_bringupは点群・IMU・TFまでを担当し、地形処理やNav2のアル
 ドライバが加速度SI変換、センサー固有のgyro bias減算、校正分散設定を一度だけ行います。
 加速度の重力は保持し、姿勢未推定として `orientation_covariance[0]=-1` を設定します。
 
-採用済み校正はdriver packageの `config/horizon_imu_3WEDH7600100051.yaml` に移しました。
-数値と取付TFは変更していません。`imu_calibration:=...` はdriver所有の別profileを渡す引数です。
+現行の校正はdriver packageの `config/horizon_imu_3WEDH7600100051.yaml` にあります。
+採用値とZED-Mの静止校正結果は[2026-12-12の実機記録](../../livox_ros2_driver/validation/cyber_cat_imu_20261212.md)を参照してください。
+`imu_calibration:=...` はdriver所有の別profileを渡す引数です。
 IMU有効時は、校正profileのbroadcast codeと実センサーが違う場合に配信を停止します。
 `horizon_imu`・`horizon_time_bridge` とCAT側校正ツール・旧設定は撤去しました。
 通常はdriver一つが `/livox/lidar` とhost_offset時の `/livox/time_status` を配信し、
@@ -215,7 +216,7 @@ IMU無効時のhost_offsetは点群packetのSDK受信時刻を使って初期化
 今回の直接配信化の結果は[検証記録](../../livox_ros2_driver/validation/imu_direct_20261119.md)、
 以前の2ノード構成の結果は[旧移植記録](../docs/validation/livox_driver_time_units_20261119.md)に残します。
 
-2026-11-03の静止校正: Horizon `3WEDH7600100051` を机上で倒立させ、
+旧校正記録（2026-11-03）: Horizon `3WEDH7600100051` を机上で倒立させ、
 校正3,019サンプル、別区間の検証1,512サンプルで合格しました。
 ジャイロバイアスは `[0.000799610, -0.000211304, -0.000059982]` rad/s。
 検証区間の補正後平均は各軸とも0.004 deg/s未満でした。
