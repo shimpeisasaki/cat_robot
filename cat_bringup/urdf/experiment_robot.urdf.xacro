@@ -119,11 +119,12 @@
     <origin xyz="0.043542 0 0.301020" rpy="${178.9437*pi/180} ${9.3766*pi/180} 0"/>
   </joint>
 
-  <!-- Physical IMU offset in the Horizon housing. The driver publishes IMU messages in livox_frame. -->
+  <!-- Livox Horizon User Manual, Fig. 5.1.1: IMU origin in point cloud coordinates.
+       The inverted mount is already accounted for by horizon_joint. -->
   <link name="livox_imu_link"/>
   <joint name="horizon_imu_joint" type="fixed">
     <parent link="livox_frame"/><child link="livox_imu_link"/>
-    <origin xyz="-0.045254093 -0.022260000 0.043270833" rpy="0 0 0"/>
+    <origin xyz="-0.05512 -0.02226 0.02970" rpy="0 0 0"/>
   </joint>
 
   <xacro:if value="$(arg use_zed)">

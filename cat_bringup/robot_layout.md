@@ -33,7 +33,7 @@ ZED-M の TF は既定で左レンズ原点だけを RViz に表示する。ZED-
 | --- | --- | --- |
 | RPLiDAR S1 `RPLIDAR_F` | (100.19, 0, 260) | (0, 0, 180) |
 | Horizon レーザー `livox_frame` | (43.542, 0, 301.020) | (178.9437, 9.3766, 0) |
-| Horizon IMU `livox_imu_link` | (-8.223, 21.459, 265.303) | (178.9437, 9.3766, 0) |
+| Horizon IMU `livox_imu_link` | (-15.746, 21.709, 280.297) | (178.9437, 9.3766, 0) |
 | ZED-M 左レンズ `zed_left_camera_frame` | (24.501, 31.5, 400.399) | (0, 6, 0) |
 | GNSS `gnss_antenna_link` | (0, 0, 514) | (0, 0, 0) |
 | キャスター旋回軸 `caster_link` | (-300, 0, 140) | (0, 0, 0) |
@@ -56,7 +56,12 @@ CAD の外径は約 152 mm、タイヤ幅は 25 mm。キャスターは後方へ
 ホイールオドメトリには、モータードライバ側で確認した有効転がり半径を使う。
 
 `/livox/lidar` とオプトインの `/livox/imu` のメッセージフレームは `livox_frame`。
-`livox_imu_link` は筐体内の物理位置を表す固定子フレームで、レーザー原点からのCADオフセットを保持する。
+`livox_imu_link` は `livox_frame` の固定子フレームで、
+[Livox Horizon User Manual 図 5.1.1](https://www.livoxtech.com/3296f540ecf5458a8829e01cf429798e/assets/horizon/Livox%20Horizon%20user%20manual%20v1.0.pdf#page=17)
+の点群座標系での IMU 原点 (−55.12, −22.26, 29.70) mm を使う。両座標系の軸は平行で、
+上下反転と前傾は `horizon_joint` で一度だけ適用する。
+床面校正後のレーザー原点は CAD より 20.512 mm 低いため、RViz では IMU 原点が
+CAD 位置に固定した筐体の下面より下に表示される。
 CAD の車体水平範囲は前後 −450〜+186 mm、GNSS を含む最大幅は約346 mm。
 Cyber Cat の衝突判定は `base_link` で X=−0.450〜+0.190 m、Y=±0.175 m の
 外接矩形を使う。URDF の赤い表示はこの矩形。Nav2 の各辺1 cmの余裕込みでは

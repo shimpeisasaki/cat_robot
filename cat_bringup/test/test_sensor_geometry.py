@@ -47,3 +47,13 @@ def test_horizon_calibration_and_housing(model):
     visual = origin(robot.find("link[@name='livox_frame']/visual/origin"))
     export = pose([.043542, 0, .321532], np.deg2rad([180, 25.4, 0]))
     np.testing.assert_allclose(laser @ visual, export, atol=1e-9)
+
+
+def test_horizon_imu_in_point_cloud_frame(model):
+    robot, _ = model
+    joint = robot.find("joint[@name='horizon_imu_joint']")
+    assert joint.get('type') == 'fixed'
+    assert joint.find('parent').get('link') == 'livox_frame'
+    assert joint.find('child').get('link') == 'livox_imu_link'
+    expected = pose([-.05512, -.02226, .02970], [0, 0, 0])
+    np.testing.assert_allclose(origin(joint.find('origin')), expected, atol=1e-9)
