@@ -1,12 +1,12 @@
 # CATロボット ナビゲーション運用マニュアル
 
-`cat_navigation` はNav2、SLAM、emcl2による自己位置推定、地図、waypoint巡回を管理する。機体、センサ、手動操作、安全停止は同じリポジトリの `cat_bringup` が管理する。`navigation.launch.py` と `mapping.launch.py` は機体も起動するため、`cat_bringup` を別途起動しない。
+`cat_navigation` はNav2、SLAM、gnss_emcl2による自己位置推定、地図、waypoint巡回を管理する。機体、センサ、手動操作、安全停止は同じリポジトリの `cat_bringup` が管理する。`navigation.launch.py` と `mapping.launch.py` は機体も起動するため、`cat_bringup` を別途起動しない。
 
 実機確認（2026-10-13）：`use_zed:=true odom_source:=vio` でナビゲーションの走行を完走した。これは1回の完走確認であり、以前発生したRVizフリーズの原因までは特定していない。
 
 ## 導入とビルド
 
-ROS 2 Humbleを使用する。リポジトリの取得、依存ソースの導入、デバイス設定は [cat_robotの導入手順](../README.md) を参照する。LiDARドライバとemcl2のソースは `cat_robot/dependencies_lidar.repos` で取得する。
+ROS 2 Humbleを使用する。リポジトリの取得、依存ソースの導入、デバイス設定は [cat_robotの導入手順](../README.md) を参照する。`gnss_emcl2` は別途配置する。
 
 現在の明示ソース指定・nested interface・fresh build/install順は
 [現行起動手順](../docs/startup.md#前提とビルド)を参照する。
@@ -18,6 +18,10 @@ ROS 2 Humbleを使用する。リポジトリの取得、依存ソースの導�
 ```bash
 ros2 launch cat_navigation navigation.launch.py
 ```
+
+`navigation.launch.py` と `localization.launch.py` は既定で `localization_backend:=gnss_emcl2` を使う。
+従来の `emcl2_ros2` に切り替えるには `localization_backend:=emcl2` を指定する。
+どちらもROSノード名は `emcl2` で、`config/emcl2.yaml` と同じキーの設定を読み込む。
 
 既定は `use_zed:=false odom_source:=wheel` で、車輪オドメトリと2D LiDARを使う。ZEDのVIOを使う場合は `use_zed:=true odom_source:=vio` を指定する。撮影機能は既定で無効で、必要な場合は `enable_panorama:=true` を指定する。
 
@@ -34,7 +38,7 @@ mapping/navigationは`odom_pose_mode`を公開せず、VIOも平面構成。空�
 
 | 用途 | 既定ファイル | ROSトピック |
 |---|---|---|
-| emcl2の自己位置推定 | `map/19F_260928.yaml` と同名のPGM | `/localization/map` |
+| 保存地図の自己位置推定 | `map/19F_260928.yaml` と同名のPGM | `/localization/map` |
 | Nav2の計画・costmap | `map/19F_260928_Nav.yaml` と同名のPGM | `/map` |
 | 巡回ルート | `map/19F_waypoint.yaml` | `/waypoint_route/markers` |
 
@@ -174,9 +178,11 @@ EMCLが `transform_tolerance`（既定0.2秒）を加えて配信する `map -> 
 
 ## 要求型GNSS自己位置リセットの接続
 
-保存地図のlocalizationで `use_gnss_reset:=true` と
-`gnss_map_params_file:=/absolute/path/to/calibration.yaml` を明示すると、gnss2mapの
-変換ノードを1個起動し、emcl2の要求受付を有効にする。既定は無効。
+保存地図では、要求型リセットを `use_gnss_reset:=true`、継続的なGNSS融合を
+`use_gnss_fusion:=true` で個別に有効化できる。どちらも既定は無効。
+リセットは両実装で利用でき、融合は [gnss_emcl2](../../gnss_emcl2/README.md) 専用。
+片方でも有効にする場合は `gnss_map_params_file:=/absolute/path/to/calibration.yaml` が必須で、
+両方を使う場合もgnss2mapの変換ノードは1個だけ起動する。
 この設定は受信機を起動しない。navigation全体から使う際の受信機選択は従来どおり
 `gnss_mode:=rtk rtk_source:=cit`（またはstandalone）を別途指定する。
 localization単独では `/gnss/fix` と必要なTFを外部から供給する。
@@ -194,6 +200,6 @@ emcl2がそのTFを使って平面XYのアンテナ位置差を補正する。
 
 `localization.launch.py` 単独は受信機・走行ノードを起動しないが、
 `navigation.launch.py` はbringupを含む。接続設定の確認だけで実行しない。
-`slam:=true` と `use_gnss_reset:=true` の併用は拒否する。
+`slam:=true` ではリセットと融合のどちらも有効化できない。
 リセット要求を送る上位BT、移動、再試行場所選択、通常走行復帰はこの変更に含まれない。
 自己位置回復は走行許可や停止ラッチを解除しない。実機起動は別途明示指示が必要。

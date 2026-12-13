@@ -26,7 +26,7 @@ colcon --log-base log/cat_current build --executor sequential \
   --build-base build/cat_current --install-base install/cat_current \
   --base-paths src/cat_robot src/d1vision_ros2 src/d1vision_ros2/d1vision_interfaces \
     src/zed-ros2-wrapper/zed_components src/zed-ros2-wrapper/zed_wrapper \
-    src/sllidar_ros2 src/emcl2_ros2 src/ublox_dgnss src/gnss2map \
+    src/sllidar_ros2 src/emcl2_ros2 src/gnss_emcl2 src/ublox_dgnss src/gnss2map \
   --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 source install/cat_current/setup.bash
 ```
@@ -132,6 +132,6 @@ VIOと必要なIMUは画像OFFでも継続します。制御元を次のいず�
 
 `gnss_mode:=rtk rtk_source:=cit|matsudo`、`rplidar_mount:=custom`、
 `localization_map`、地図引数、センサー選択とGUI設定キーは現役です。
-GNSSの受信機選択と要求型自己位置リセットは別設定のままです。
+GNSS受信機、継続融合、要求型自己位置リセットはそれぞれ独立に設定します。
 旧探索のImage/BGR直接D1呼出しは現行D1 mainと非対応で、互換adapterは復活させません。
 camera-free/shared探索まで非対応と一般化しません。

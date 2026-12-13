@@ -15,15 +15,20 @@ ROS 2 Humble、`colcon`、`vcstool`、`rosdep` を用意する。以下は2D LiD
 ```bash
 mkdir -p ~/ros2_ws/src
 cd ~/ros2_ws/src
-git clone https://github.com/shimpeisasaki/cat_robot.git
+git clone -b cyber_cat https://github.com/shimpeisasaki/cat_robot.git
 cd ~/ros2_ws
 vcs import src < src/cat_robot/dependencies_lidar.repos
+# 下記の gnss_emcl2 を src/gnss_emcl2 に配置してから続ける。
 source /opt/ros/humble/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
 # 次にdocs/startup.mdの明示ソース指定でbuildし、そのinstallをsourceする。
 ```
 
-`dependencies_lidar.repos` はLiDARドライバとemcl2だけを取得する。ZEDやGNSSも使用する場合は
+`dependencies_lidar.repos` はLiDARドライバと、共有メッセージ `emcl2_msgs` を含む `emcl2_ros2` を取得する。
+保存地図の既定の自己位置推定には別リポジトリ `src/gnss_emcl2` も必要。
+現時点では配布用リモートが未設定で、どちらの `.repos` にも含まれない。
+元の作業環境からGitリポジトリを移し、`git -C src/gnss_emcl2 checkout --detach 10c03dd1cb670b6c7f3dab592a680eabe782058d` で版を合わせる。
+ZEDやGNSSも使用する場合は
 `dependencies.repos`の対象とZED SDK・CUDAも用意する。現行wrapperにはnested
 `d1vision_interfaces`も必要なので、[現行ビルド対象](docs/startup.md#前提とビルド)を使用する。
 Nav2とslam_toolboxはHumbleの依存として用意する。機器・依存導入は今回の検証では実施していない。

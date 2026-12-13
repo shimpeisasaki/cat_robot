@@ -16,4 +16,4 @@ repositories:
   emcl2_ros2:
     type: git
     url: https://github.com/shimpeisasaki/emcl2_ros2.git
-    version: a81f4ecb4abc30a2adabf6e52606e7887c4252b7
+    version: 18affc808a211d97766bc979d3ade32776f7755c

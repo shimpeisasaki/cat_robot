@@ -11,7 +11,7 @@
 | `cat_control_interfaces` | brake/free/driveと指令元の構造化状態 | [`ControlState.msg`](../cat_control_interfaces/msg/ControlState.msg) |
 | `cat_capture` | RGB保存、撮影旋回とactionの寿命、画像時刻とodom metadata | [README](../cat_capture/README.md) |
 | `cat_panorama_interfaces` | 撮影actionの要求・結果・進捗 | [`CapturePanorama.action`](../cat_panorama_interfaces/action/CapturePanorama.action) |
-| `cat_navigation` | 2D SLAM、emcl2、Nav2、地図・waypoint、navigation readiness | [README](../cat_navigation/README.md)、`cat_navigation/config/` |
+| `cat_navigation` | 2D SLAM、gnss_emcl2・emcl2、Nav2、地図・waypoint、navigation readiness | [README](../cat_navigation/README.md)、`cat_navigation/config/` |
 | `cat_operator_gui` | 上記公開interfaceを使う操作・表示、オフライン地図作成UI | [README](../cat_operator_gui/README.md) |
 
 `mapping.launch.py` と `navigation.launch.py` は機体起動を含む。
@@ -25,7 +25,7 @@ bringupを重ねて起動しない。cat_navigationは基本安全を所有せ�
   取付値と否定的結果。生データを複製せず元の記録を参照する。
 
 - [要求型GNSSリセットの接続](../cat_navigation/README.md#要求型gnss自己位置リセットの接続)：
-  受信機起動・座標変換・リセット有効化の区別。各機能の正本への入口。
+  受信機起動・座標変換・継続融合・リセット有効化の区別。各機能の正本への入口。
 - [GNSS実装時のオフライン検証](validation/gnss_reset_20261117.md)、
   [GNSS文書再点検](validation/gnss_docs_review_20261117.md)：日付と対象SHAを持つ別々の記録。
 

@@ -2,7 +2,8 @@
 
 With ``slam:=true``, slam_toolbox publishes map -> odom while
 building a map. By default, ``slam:=false`` uses saved map YAML files and Nav2
-starts separate localization/navigation map servers plus emcl2. In both cases this launch owns the base,
+starts separate localization/navigation map servers plus the selected localizer.
+In both cases this launch owns the base,
 robot description, and RPLIDAR S1; do not start those nodes separately.
 """
 
@@ -21,12 +22,16 @@ from nav2_common.launch import RewrittenYaml
 def map_nodes(context):
     """Validate paths before starting hardware and keep localization inputs isolated."""
     slam = LaunchConfiguration('slam').perform(context) == 'true'
-    if LaunchConfiguration('use_gnss_reset').perform(context) == 'true':
+    reset = LaunchConfiguration('use_gnss_reset').perform(context) == 'true'
+    fusion = LaunchConfiguration('use_gnss_fusion').perform(context) == 'true'
+    if reset or fusion:
         if slam:
-            raise ValueError('GNSS reset requires saved-map localization, not slam:=true')
+            raise ValueError('GNSS localization requires saved-map localization')
+        if fusion and LaunchConfiguration('localization_backend').perform(context) != 'gnss_emcl2':
+            raise ValueError('GNSS fusion requires localization_backend:=gnss_emcl2')
         calibration = Path(LaunchConfiguration('gnss_map_params_file').perform(context)).expanduser()
         if not calibration.is_file():
-            raise ValueError('GNSS reset requires an explicit gnss_map_params_file')
+            raise ValueError('GNSS localization requires an explicit gnss_map_params_file')
     localization = LaunchConfiguration('localization_map').perform(context)
     navigation = LaunchConfiguration('navigation_map').perform(context)
     if not slam and not localization:
@@ -63,7 +68,9 @@ def map_nodes(context):
             launch_arguments={
                 'map': str(Path(localization).expanduser().resolve()),
                 'use_sim_time': 'false',
+                'localization_backend': LaunchConfiguration('localization_backend'),
                 'localization_params_file': LaunchConfiguration('localization_params_file'),
+                'use_gnss_fusion': LaunchConfiguration('use_gnss_fusion'),
                 'use_gnss_reset': LaunchConfiguration('use_gnss_reset'),
                 'gnss_map_params_file': LaunchConfiguration('gnss_map_params_file'),
             }.items()))
@@ -99,6 +106,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('slam', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('localization_backend', default_value='gnss_emcl2',
+                              choices=['gnss_emcl2', 'emcl2']),
+        DeclareLaunchArgument('use_gnss_fusion', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('use_gnss_reset', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('gnss_map_params_file', default_value=''),
         DeclareLaunchArgument('gnss_mode', default_value='off',
@@ -122,7 +132,7 @@ def generate_launch_description():
             'map', default_value=PathJoinSubstitution([share, 'map', '19F_260928.yaml']),
             description='Localization map YAML (legacy alias). Required when slam:=false.'),
         DeclareLaunchArgument('localization_map', default_value=LaunchConfiguration('map'),
-                              description='Unmodified map used only by emcl2.'),
+                              description='Unmodified map used only for localization.'),
         DeclareLaunchArgument('navigation_map',
                               default_value=PathJoinSubstitution([share, 'map', '19F_260928_Nav.yaml']),
                               description='Written map for Nav2; defaults to localization map or live SLAM.'),

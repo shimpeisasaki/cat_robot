@@ -8,7 +8,6 @@ import yaml
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
-from launch_ros.actions import Node
 
 
 def load(name):
@@ -103,26 +102,84 @@ def test_mount_keeps_front_geometry_and_custom_override(mount, expected):
     assert value.perform(context(rplidar_mount=mount, rplidar_roll='.25')) == expected
 
 
-def test_disabled_does_not_require_calibration():
-    module = load('localization')
-    assert module.gnss_transform(context(use_gnss_reset='false')) == []
+def declared_context(module, **values):
+    ctx = context(**values)
+    for action in module.generate_launch_description().entities:
+        if isinstance(action, DeclareLaunchArgument):
+            action.execute(ctx)
+    return ctx
 
 
-def test_enabled_requires_explicit_existing_calibration(tmp_path):
+@pytest.mark.parametrize('options,package,executable', [
+    ({}, 'gnss_emcl2', 'gnss_emcl2'),
+    ({'localization_backend': 'emcl2'}, 'emcl2', 'emcl2_node'),
+])
+def test_saved_map_backend_without_gnss(monkeypatch, tmp_path, options, package, executable):
+    path = tmp_path / 'map.yaml'
+    path.write_text('{}')
+    parent = load('navigation')
+    ctx = declared_context(parent, localization_map=str(path), navigation_map='', **options)
+    include = parent.map_nodes(ctx)[-1]
+    forwarded = {key: perform_substitutions(ctx, normalize_to_list_of_substitutions(value))
+                 for key, value in include.launch_arguments}
+    assert forwarded['localization_backend'] == package
+    assert forwarded['use_gnss_reset'] == forwarded['use_gnss_fusion'] == 'false'
     module = load('localization')
-    with pytest.raises(RuntimeError):
-        module.gnss_transform(context(use_gnss_reset='true', gnss_map_params_file=''))
+    defaults = declared_context(module, map=str(path)).launch_configurations
+    assert defaults['localization_backend'] == 'gnss_emcl2'
+    assert defaults['use_gnss_reset'] == defaults['use_gnss_fusion'] == 'false'
+    child = declared_context(module, **forwarded)
+    monkeypatch.setattr(module, 'Node', lambda **kwargs: kwargs)
+    node, = module.localization_nodes(child)
+    assert (node['package'], node['executable'], node['name']) == (package, executable, 'emcl2')
+    assert node['remappings'] == [('map', '/localization/map')]
+    params = node['parameters'][-1]
+    assert params['use_gnss_reset'].evaluate(child) is False
+    assert ('use_gnss_fusion' in params) == (package == 'gnss_emcl2')
+    assert not params.get('use_gnss_fusion')
+
+
+@pytest.mark.parametrize('reset,fusion', [('true', 'false'), ('false', 'true'), ('true', 'true')])
+def test_gnss_options_share_one_converter(tmp_path, reset, fusion, monkeypatch):
+    module = load('localization')
+    ctx = declared_context(module, map='map.yaml', use_gnss_reset=reset, use_gnss_fusion=fusion)
+    with pytest.raises(RuntimeError, match='gnss_map_params_file'):
+        module.localization_nodes(ctx)
     path = tmp_path / 'calibration.yaml'
     path.write_text('/**: {ros__parameters: {}}')
-    actions = module.gnss_transform(context(use_gnss_reset='true',
-                                          gnss_map_params_file=str(path), use_sim_time='false'))
-    assert len(actions) == 1 and isinstance(actions[0], Node)
+    parent = load('navigation')
+    parent_ctx = declared_context(parent, localization_map=str(path), navigation_map='',
+                                  use_gnss_reset=reset, use_gnss_fusion=fusion)
+    with pytest.raises(ValueError, match='gnss_map_params_file'):
+        parent.map_nodes(parent_ctx)
+    parent_ctx.launch_configurations['gnss_map_params_file'] = str(path)
+    include = parent.map_nodes(parent_ctx)[-1]
+    forwarded = {key: perform_substitutions(parent_ctx, normalize_to_list_of_substitutions(value))
+                 for key, value in include.launch_arguments}
+    ctx = declared_context(module, **forwarded)
+    monkeypatch.setattr(module, 'Node', lambda **kwargs: kwargs)
+    converter, node = module.localization_nodes(ctx)
+    assert converter['package'] == 'gnss2map'
+    assert converter['parameters'][0] == str(path)
+    params = node['parameters'][-1]
+    assert params['use_gnss_reset'].evaluate(ctx) == (reset == 'true')
+    assert params['use_gnss_fusion'] == (fusion == 'true')
 
 
-def test_navigation_rejects_slam_before_creating_nodes():
+@pytest.mark.parametrize('option', ['use_gnss_reset', 'use_gnss_fusion'])
+def test_navigation_rejects_slam_before_creating_nodes(option):
     module = load('navigation')
     with pytest.raises(ValueError, match='saved-map'):
-        module.map_nodes(context(slam='true', use_gnss_reset='true'))
+        module.map_nodes(declared_context(module, slam='true', **{option: 'true'}))
+
+
+@pytest.mark.parametrize('entry', ['navigation', 'localization'])
+def test_legacy_backend_rejects_fusion(entry):
+    module = load(entry)
+    ctx = declared_context(module, map='map.yaml', localization_backend='emcl2', use_gnss_fusion='true')
+    with pytest.raises(ValueError, match='gnss_emcl2'):
+        (module.map_nodes if entry == 'navigation' else module.localization_nodes)(ctx)
+
 
 def test_cyber_cat_footprint_matches_urdf_and_collision_monitor():
     repository = Path(__file__).resolve().parents[2]
