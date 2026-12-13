@@ -263,6 +263,9 @@ RPLiDARは`sllidar_ros2`のC++内でマスクし、`/scan`を直接配信する�
 距離・角度設定と座標式は[ドライバ契約](../../sllidar_ros2/README.md#optional-vehicle-sector-filter)を参照。
 frontはroll=0/yaw=pi。車体基準で前方250°は0.1 m未満、真後ろを中心とする後方110°は
 0.6 m未満をNaNとする。距離はLiDAR原点から測る。
+frontの `scan_range_limit` は35.0 m。`/scan.range_max` はこの設定値と
+スキャンモードの上限の小さい方になり、上限を超える測距値はNaNになる。
+この上限は `sector_filter_enabled: false` の場合にも適用される。
 距離にかかわらず後方を無効にする死角マスクは既定では0°で無効。
 必要な場合はbringupの `rplidar_front_blind_rear_angle_deg` または単体launchの
 `front_blind_rear_angle_deg` で指定する。
@@ -274,6 +277,7 @@ customは取付roll/yawを引き継ぎ、既定の[カスタム設定](config/sc
 通常のbringupは`rplidar_filter_config`で別YAMLを指定できる。
 内部の`rplidar_s1.launch.py`では同じ引数を`filter_config`と呼ぶ。
 フィルタ前の測距が必要な校正では、YAMLのコピーで
-`sector_filter_enabled: false`にして指定する。走行時の通常設定は有効のまま使う。
+`sector_filter_enabled: false`にして指定する。スキャンモード本来の測距上限も
+必要なら、そのコピーで `scan_range_limit: 0.0` を指定する。
 校正の手順は[robot_sensor_tests](../../robot_sensor_tests/README.md#rplidarの前後位置だけを校正する)を参照。
 過去の`/scan_raw`を含むbag・校正記録は当時のまま保持する。

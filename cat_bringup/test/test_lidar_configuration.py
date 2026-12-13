@@ -77,6 +77,7 @@ class LidarConfigurationTest(unittest.TestCase):
         self.assertEqual(params['mounting_yaw'], math.pi)
         self.assertEqual(params['front_angle_deg'], 250.)
         self.assertEqual(params['front_min_range'], .1)
+        self.assertEqual(params['scan_range_limit'], 35.)
         self.assertEqual(params['rear_min_range'], .6)
         self.assertEqual(params['blind_rear_angle_deg'], 0.)
         custom = yaml.safe_load((root / 'config/scan_filter_custom.yaml').read_text())[
