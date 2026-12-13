@@ -103,20 +103,20 @@
     </joint>
   </xacro:if>
 
-  <!-- Horizon laser origin from the 2026-12-12 floor calibration. -->
+  <!-- Horizon laser origin from the 2026-12-13 15:50 floor calibration. -->
   <link name="livox_frame">
     <visual>
       <!-- Inverse calibrated laser pose times the original STL export pose.
            Keep the housing at its CAD mounting position without changing TF. -->
-      <origin xyz="-0.003341877101 0.000373083666 -0.020234495546"
-              rpy="0.019180938440 -0.279612284043 -0.005294212970"/>
+      <origin xyz="-0.001306118527 0.000145744106 -0.007416457176"
+              rpy="0.020381839904 -0.268970085223 -0.005416940652"/>
       <geometry><mesh filename="package://cat_bringup/meshes/cyber_cat_horizon.stl"/></geometry>
       <material name="wheel_black"/>
     </visual>
   </link>
   <joint name="horizon_joint" type="fixed">
     <parent link="base_link"/><child link="livox_frame"/>
-    <origin xyz="0.043542 0 0.301020" rpy="${178.9437*pi/180} ${9.3766*pi/180} 0"/>
+    <origin xyz="0.043542 0 0.314" rpy="${178.8742*pi/180} ${9.9861*pi/180} 0"/>
   </joint>
 
   <!-- Livox Horizon User Manual, Fig. 5.1.1: IMU origin in point cloud coordinates.

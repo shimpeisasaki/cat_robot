@@ -42,7 +42,7 @@ def test_zed_left_lens(model):
 def test_horizon_calibration_and_housing(model):
     robot, _ = model
     laser = origin(robot.find("joint[@name='horizon_joint']/origin"))
-    calibrated = pose([.043542, 0, .301020], np.deg2rad([178.9437, 9.3766, 0]))
+    calibrated = pose([.043542, 0, .314], np.deg2rad([178.8742, 9.9861, 0]))
     np.testing.assert_allclose(laser, calibrated, atol=1e-9)
     visual = origin(robot.find("link[@name='livox_frame']/visual/origin"))
     export = pose([.043542, 0, .321532], np.deg2rad([180, 25.4, 0]))
