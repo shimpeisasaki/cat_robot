@@ -226,7 +226,7 @@ def test_spatial_roll_jump_is_rejected_even_when_yaw_is_unchanged():
     assert obj.pub.publish.call_count == 1
 
 
-@pytest.mark.parametrize('mount_pitch', [0., 10., 12., 15.])
+@pytest.mark.parametrize('mount_pitch', [0., 6., 10., 12., 15.])
 @pytest.mark.parametrize('initial_pitch', [-5., 0., 5.])
 def test_world_pose_preserves_initial_slope_and_removes_camera_mount(mount_pitch, initial_pitch):
     obj = subject('vio')

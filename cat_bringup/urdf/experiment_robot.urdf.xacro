@@ -106,6 +106,10 @@
   <!-- Horizon laser origin from the 2026-12-12 floor calibration. -->
   <link name="livox_frame">
     <visual>
+      <!-- Inverse calibrated laser pose times the original STL export pose.
+           Keep the housing at its CAD mounting position without changing TF. -->
+      <origin xyz="-0.003341877101 0.000373083666 -0.020234495546"
+              rpy="0.019180938440 -0.279612284043 -0.005294212970"/>
       <geometry><mesh filename="package://cat_bringup/meshes/cyber_cat_horizon.stl"/></geometry>
       <material name="wheel_black"/>
     </visual>
@@ -127,7 +131,7 @@
          lens origin to the mounting point using the vendor Xacro offsets. -->
     <xacro:property name="zed_center_height" value="0.01325"/>
     <xacro:property name="zed_half_baseline" value="0.0315"/>
-    <xacro:property name="zed_pitch" value="${25.4*pi/180}"/>
+    <xacro:property name="zed_pitch" value="${6*pi/180}"/>
     <xacro:include filename="$(find zed_description)/urdf/zed_macro.urdf.xacro"/>
     <xacro:zed_camera name="zed" model="zedm" enable_gnss="false">
       <origin xyz="0 0 0" rpy="0 0 0"/>

@@ -34,7 +34,7 @@ ZED-M の TF は既定で左レンズ原点だけを RViz に表示する。ZED-
 | RPLiDAR S1 `RPLIDAR_F` | (100.19, 0, 260) | (0, 0, 180) |
 | Horizon レーザー `livox_frame` | (43.542, 0, 301.020) | (178.9437, 9.3766, 0) |
 | Horizon IMU `livox_imu_link` | (-8.223, 21.459, 265.303) | (178.9437, 9.3766, 0) |
-| ZED-M 左レンズ `zed_left_camera_frame` | (24.501, 31.5, 400.399) | (0, 25.4, 0) |
+| ZED-M 左レンズ `zed_left_camera_frame` | (24.501, 31.5, 400.399) | (0, 6, 0) |
 | GNSS `gnss_antenna_link` | (0, 0, 514) | (0, 0, 0) |
 | キャスター旋回軸 `caster_link` | (-300, 0, 140) | (0, 0, 0) |
 
@@ -42,9 +42,14 @@ ZED-M の筐体メッシュと、`zed_camera_link` 以下の中心・左右カ�
 [Stereolabs 公式の `zed_description`](https://docs.stereolabs.com/docs/integrations/ros-2/zed-description)
 の `zedm` 定義を使う。ベースラインは 63 mm、マウントからレンズ中心までの高さは 13.25 mm。
 Cyber Cat に固有の `base_link → zed_camera_link` は、指定の左レンズ座標と
-下向き 25.4°から `zed_mount_joint` で逆算する。
+設計上の水平から下向き 6°（正の pitch）から `zed_mount_joint` で逆算する。
 RPLiDAR の yaw は既存の向きを使う。Horizon の高さ・roll・pitch は
 [床面校正](#horizonの床面校正)で更新した。
+
+Horizon の筐体 STL は旧取付値（XYZ mm は 43.542, 0, 321.532、RPY 度は 180, 25.4, 0）
+を基準に STEP から切り出した。筐体を CAD の位置に表示するため、`livox_frame` の
+`visual/origin` に「校正後のレーザー姿勢の逆変換 × STL 書き出し時の姿勢」を設定する。
+再校正時はこの表示オフセットも再計算する。点群と IMU の TF に表示補正は適用しない。
 
 左右駆動輪の中心間距離は 292 mm。タイヤ外径は指定値の 150 mm（半径 75 mm）を使い、
 CAD の外径は約 152 mm、タイヤ幅は 25 mm。キャスターは後方への偏心 35 mm、車輪径 100 mm。

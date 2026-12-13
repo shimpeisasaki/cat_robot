@@ -9,6 +9,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(base_safety test/test_base_safety.py ENV PYTHONNOUSERSITE=1)
   ament_add_pytest_test(cybergear_launch test/test_cybergear_launch.py ENV PYTHONNOUSERSITE=1)
   ament_add_pytest_test(robot_control test/test_robot_control.py ENV PYTHONNOUSERSITE=1)
+  ament_add_pytest_test(sensor_geometry test/test_sensor_geometry.py ENV PYTHONNOUSERSITE=1)
   ament_add_pytest_test(odom_source test/test_odom_source.py ENV PYTHONNOUSERSITE=1)
   ament_add_pytest_test(spatial_odom_ros test/test_spatial_odom_ros.py TIMEOUT 20
     ENV PYTHONNOUSERSITE=1 ROS_DOMAIN_ID=212 ROS_LOCALHOST_ONLY=1)
