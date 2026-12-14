@@ -33,6 +33,28 @@ CANインターフェースはモーターの設定と一致するビットレ�
 `mapping.launch.py` と `navigation.launch.py` にも `base_motor`・
 `cybergear_config` を渡せる。
 
+### CANableの接続時にcan0を自動で有効化する
+
+Ubuntuで1 Mbit/sのCANable（gs_usb、1d50:606f）を使う場合、接続中の
+`can0` のUSBシリアル番号に限定したudevルールを登録できる。
+アダプターを交換した場合は新しい機器で登録し直す。
+ワークスペース直下で次の操作を行う。
+
+```bash
+src/cat_robot/ddsm115_controller/tools/can0_autostart.sh preview
+sudo src/cat_robot/ddsm115_controller/tools/can0_autostart.sh install
+```
+
+登録時にはインターフェースの状態を変えない。次のOS起動時またはUSB接続時から
+`can0` が追加されるとビットレートを設定し、成功時だけUPにする。
+`ip -details link show can0` でUPとbitrate 1000000を確認する。
+ROSノードの起動、走行許可、バスオフ時の自動復旧は行わない。
+USBを抜き差しする場合は機体停止中に行い、既存の再起動手順を守る。
+
+自動設定の解除は `sudo src/cat_robot/ddsm115_controller/tools/can0_autostart.sh remove`。
+管理対象は `/etc/udev/rules.d/90-cyber-cat-can0.rules` だけで、
+解除時にも現在の接続は維持する。
+
 ## ジョイスティック操作
 
 Xbox配列のA/B/X/Yと右スティックは既存の操作と同じ割り当てを使う。
