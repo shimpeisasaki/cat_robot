@@ -5,7 +5,7 @@ sllidar_node:
     scan_range_limit: 35.0
     mounting_roll: 0.0
     mounting_yaw: 3.141592653589793
-    front_angle_deg: 250.0
+    front_angle_deg: 244.0
     # Distances are measured from the LiDAR origin.
     front_min_range: 0.1
     rear_min_range: 0.6
