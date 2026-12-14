@@ -83,6 +83,7 @@ class LidarConfigurationTest(unittest.TestCase):
         custom = yaml.safe_load((root / 'config/scan_filter_custom.yaml').read_text())[
             'sllidar_node']['ros__parameters']
         self.assertTrue(custom['sector_filter_enabled'])
+        self.assertEqual(custom['scan_range_limit'], params['scan_range_limit'])
         self.assertEqual(custom['front_angle_deg'], 360.)
         self.assertEqual(custom['front_min_range'], .2)
         for path, argument in (

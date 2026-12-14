@@ -263,7 +263,7 @@ RPLiDARは`sllidar_ros2`のC++内でマスクし、`/scan`を直接配信する�
 距離・角度設定と座標式は[ドライバ契約](../../sllidar_ros2/README.md#optional-vehicle-sector-filter)を参照。
 frontはroll=0/yaw=pi。車体基準で前方250°は0.1 m未満、真後ろを中心とする後方110°は
 0.6 m未満をNaNとする。距離はLiDAR原点から測る。
-frontの `scan_range_limit` は35.0 m。`/scan.range_max` はこの設定値と
+frontとcustomの `scan_range_limit` は35.0 m。`/scan.range_max` はこの設定値と
 スキャンモードの上限の小さい方になり、上限を超える測距値はNaNになる。
 この上限は `sector_filter_enabled: false` の場合にも適用される。
 距離にかかわらず後方を無効にする死角マスクは既定では0°で無効。

@@ -154,6 +154,8 @@ ros2 launch cat_navigation navigation.launch.py slam:=true navigation_map:= wayp
 | `config/emcl2.yaml` | 保存地図上の自己位置推定 |
 | `map/` | 地図YAML・画像、waypoint YAML |
 
+SLAM、保存地図上の自己位置推定およびlocal/global costmapのLaserScan距離上限は、
+[前方RPLiDARの既定値](../cat_bringup/config/scan_filter.yaml)に合わせて35 mとする。
 costmapのLiDAR障害物高さ上限はlocal/globalともに0.8 m、スキャン更新監視は0.2秒に設定している。`navigation_guard` は `/scan`、`/odom`、TF、衝突監視を確認し、結果を `/navigation/ready` に配信する。異常時は `base_safety` が停止し、ゴールを取り消す。復旧後の自動再許可は行わない。
 
 | 状態 | 確認箇所 |
