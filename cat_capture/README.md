@@ -4,10 +4,10 @@
 
 ## 起動と操作
 
-`cat_bringup` では既定で有効です。次のように起動します。
+`cat_bringup` では機体とZEDの両方を有効にします。既定のHorizon LIO構成ではZEDを明示します。画像配信は[別途有効化](../docs/startup.md#zed設定と画像のonoff)します。
 
 ```bash
-ros2 launch cat_bringup bringup.launch.py
+ros2 launch cat_bringup bringup.launch.py use_zed:=true
 ```
 
 Xで手動モードにした後、RB（既定のボタン番号5）を押すと停止し、2秒の静止確認後に360度・24枚の旋回撮影をします。終了後はブレーキモードです。B/X/Yで中止できます。外部ノードからは角度と枚数も指定できます。

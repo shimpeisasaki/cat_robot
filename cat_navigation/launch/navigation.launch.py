@@ -116,10 +116,13 @@ def generate_launch_description():
         DeclareLaunchArgument('rtk_source', default_value='cit', choices=['cit', 'matsudo']),
         DeclareLaunchArgument('gnss_serial', default_value=''),
         DeclareLaunchArgument('serial_number', default_value='10028118'),
-        DeclareLaunchArgument('use_zed', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('odom_source', default_value='lio', choices=['vio', 'wheel', 'lio']),
+        DeclareLaunchArgument('use_zed', default_value=PythonExpression([
+            "'false' if '", LaunchConfiguration('odom_source'), "' == 'lio' else 'true'"]),
+            choices=['true', 'false']),
         DeclareLaunchArgument('enable_panorama', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('panorama_output_dir', default_value='~/ros2_ws/data/panorama'),
-        DeclareLaunchArgument('odom_source', default_value='wheel', choices=['vio', 'wheel']),
+        DeclareLaunchArgument('odom_pose_mode', default_value='planar', choices=['planar', 'spatial']),
         DeclareLaunchArgument('zed_config', default_value=PythonExpression([
             "'", base_share, "/config/zed_vio.yaml' if '",
             LaunchConfiguration('odom_source'), "' == 'vio' else '",
@@ -181,6 +184,7 @@ def generate_launch_description():
                 'robot_config': robot_config, 'manual_config': manual_config,
                 'zed_config': LaunchConfiguration('zed_config'),
                 'odom_source': LaunchConfiguration('odom_source'),
+                'odom_pose_mode': LaunchConfiguration('odom_pose_mode'),
                 'use_zed': LaunchConfiguration('use_zed'),
                 'enable_panorama': LaunchConfiguration('enable_panorama'),
                 'panorama_output_dir': LaunchConfiguration('panorama_output_dir'),

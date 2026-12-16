@@ -284,7 +284,7 @@ class OperatorWindow(QMainWindow):
             sensor_row.addWidget(widget)
         form.addRow('使用する機能', sensor_row)
         self.odom = QComboBox()
-        self.odom.addItems(['wheel', 'vio'])
+        self.odom.addItems(['lio', 'wheel', 'vio'])
         form.addRow('オドメトリ源', self.odom)
         for key, title in [('lidar_port', 'LiDARポート'), ('camera_serial', 'ZEDシリアル番号')]:
             edit = QLineEdit()

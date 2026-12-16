@@ -28,7 +28,7 @@ class Settings:
     use_base: bool = True
     use_zed: bool = True
     use_lidar: bool = True
-    odom_source: str = 'wheel'
+    odom_source: str = 'lio'
     lidar_port: str = '/dev/rplidar'
     camera_serial: str = '10028118'
     rviz: bool = True
@@ -202,8 +202,10 @@ def mode_plan(settings, shares, live_domain=0):
                      '再生は一時停止状態で起動します。「再開」で処理を開始します。'])
     if s.mode not in ('sensors', 'mapping', 'navigation'):
         raise ValueError(f'不明な運転モード: {s.mode}')
-    if s.odom_source not in ('wheel', 'vio'):
-        raise ValueError('オドメトリ源はwheelまたはvioです')
+    if s.odom_source not in ('lio', 'wheel', 'vio'):
+        raise ValueError('オドメトリ源はlio、wheel、vioです')
+    if s.odom_source == 'lio' and s.use_base and not s.use_lidar:
+        raise ValueError('Horizon LIOにはLiDARが必要です')
     if s.odom_source == 'vio' and not s.use_zed:
         raise ValueError('VIOにはZEDを有効にしてください')
     if s.mode != 'sensors' and (not s.use_base or not s.use_lidar):

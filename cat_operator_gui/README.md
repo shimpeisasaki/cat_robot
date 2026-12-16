@@ -11,7 +11,9 @@ ros2 run cat_operator_gui cat_operator_gui
 
 先に[現行起動手順](../docs/startup.md#前提とビルド)の明示ソースbuildを実施します。
 下のGUI起動は画面を開き、運転開始ボタンは実機ノードを起動します。
-GUIはオドメトリ源を選べますが`odom_pose_mode`を公開しません。CLIの空間VIO指定と区別します。
+新規設定のオドメトリ源は `lio`（Horizon FAST-LIO2）です。機体起動時はLiDARを有効にします。
+`wheel`（車輪＋ZED IMU EKF）と `vio`（ZED VIO）も選択できます。保存済み設定は維持します。
+GUIは平面出力を使用します。空間VIO・LIOはCLIで指定します。
 wheel構成のIMU供給条件と、bringup/mapping/navigationの重複起動禁止は同じです。
 
 「運転・地図」でセンサー・手動操作、オンライン地図作成、ナビゲーション、オフライン地図作成を

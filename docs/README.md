@@ -1,13 +1,13 @@
 # cat_robot 資料索引と責務
 
 起動・接続・設定の入口は [README](../README.md)。7パッケージの境界は以下とする。
-現在の明示ソースbuild、wheel＋IMU／平面VIO／空間VIO、画像ON/OFFと廃止引数は
+現在の明示ソースbuild、wheel＋IMU／平面・空間VIO／Horizon LIO、画像ON/OFFと廃止引数は
 [現行起動手順](startup.md)。CAT画像入力はJPEG `CompressedImage`専用である。
 
 | パッケージ | 所有する責務 | 正本・設定 |
 | --- | --- | --- |
 | `ddsm115_controller` | DDSM115シリアル通信、CyberGear SocketCAN、車輪駆動、車輪odom、手動曲率入力、driver lease | [README](../ddsm115_controller/README.md)、[CyberGear](../ddsm115_controller/CYBERGEAR.md)、[DDSM115保守ツール](../ddsm115_controller/tools/README.md) |
-| `cat_bringup` | 機体モデル、センサー起動、Horizon時刻、IMU補正、VIO/wheel選択、安全指令選択 | [README](../cat_bringup/README.md)、`cat_bringup/config/`、[制御契約](control.md) |
+| `cat_bringup` | 機体モデル、センサー起動、Horizon時刻、IMU補正、VIO/wheel/LIO選択、安全指令選択 | [README](../cat_bringup/README.md)、`cat_bringup/config/`、[制御契約](control.md) |
 | `cat_control_interfaces` | brake/free/driveと指令元の構造化状態 | [`ControlState.msg`](../cat_control_interfaces/msg/ControlState.msg) |
 | `cat_capture` | RGB保存、撮影旋回とactionの寿命、画像時刻とodom metadata | [README](../cat_capture/README.md) |
 | `cat_panorama_interfaces` | 撮影actionの要求・結果・進捗 | [`CapturePanorama.action`](../cat_panorama_interfaces/action/CapturePanorama.action) |

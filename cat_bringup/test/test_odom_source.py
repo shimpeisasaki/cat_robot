@@ -23,7 +23,7 @@ def subject(source):
     tf.transform.translation.x = .27
     tf.transform.translation.z = -.56
     obj = NS(source=source, pose_mode='planar', failed=False, origin=None, previous=None, last_stamp=None,
-             input_frames=None, vio_jump_since=None, vio_jump_grace=.5,
+             input_frames=None, jump_since=None, jump_grace=.5,
              pub=Mock(), tf=Mock(), buffer=Mock(), get_logger=Mock(),
              get_clock=lambda: NS(now=lambda: NS(nanoseconds=10_000_000_000)))
     obj.buffer.lookup_transform.return_value = tf
@@ -100,7 +100,7 @@ def test_single_pose_jump_is_dropped_and_good_sample_recovers():
     msg = message(10.05); msg.pose.pose.position.x = .01
     impl.OdomSource.receive(obj, msg)
     assert not obj.failed and obj.pub.publish.call_count == 2
-    assert obj.vio_jump_since is None
+    assert obj.jump_since is None
 
 
 def test_pose_jumps_inside_grace_period_do_not_latch_output_off():
@@ -272,3 +272,118 @@ def test_spatial_profile_uses_gravity_world_pose_without_loop_closure():
     assert not settings['two_d_mode']
     assert not settings['area_memory']
     assert not settings['publish_tf'] and not settings['publish_map_tf']
+
+
+def lio_message(stamp):
+    msg = message(stamp)
+    msg.header.frame_id = 'lio_odom'
+    msg.child_frame_id = 'livox_imu_link'
+    return msg
+
+
+@pytest.mark.parametrize('mode', ['planar', 'spatial'])
+def test_lio_uses_inverted_mount_and_base_velocity(mode):
+    obj = subject('lio')
+    obj.pose_mode = mode
+    # Calibrated horizon_joint and horizon_imu_joint, including the IMU lever arm.
+    mount = np.eye(4)
+    mount[:3, :3] = Rotation.from_euler('xyz', [178.8742, 9.9861, 0.], degrees=True).as_matrix()
+    mount[:3, 3] = [.043542, 0., .314] + mount[:3, :3] @ [-.05512, -.02226, .02970]
+    inverse = np.linalg.inv(mount)
+    tf = obj.buffer.lookup_transform.return_value.transform
+    for axis, value in zip('xyz', inverse[:3, 3]):
+        setattr(tf.translation, axis, float(value))
+    for axis, value in zip('xyzw', Rotation.from_matrix(inverse[:3, :3]).as_quat()):
+        setattr(tf.rotation, axis, float(value))
+
+    base = np.eye(4)
+    base[:3, :3] = Rotation.from_euler('xyz', [.04, -.11, .7]).as_matrix()
+    base[:3, 3] = [2., 3., -.5]
+    origin = impl.origin_for(base)
+    for stamp in (9.9, 10.):
+        imu = base @ mount
+        msg = lio_message(stamp)
+        for axis, value in zip('xyz', imu[:3, 3]):
+            setattr(msg.pose.pose.position, axis, float(value))
+        for axis, value in zip('xyzw', Rotation.from_matrix(imu[:3, :3]).as_quat()):
+            setattr(msg.pose.pose.orientation, axis, float(value))
+        msg.twist.twist.linear.x = 999.
+        obj.receive(msg)
+        assert obj.buffer.lookup_transform.call_args.args[:2] == ('livox_imu_link', 'base_link')
+        out = obj.pub.publish.call_args.args[0]
+        tf = obj.tf.sendTransform.call_args.args[0]
+        assert out.header.stamp == tf.header.stamp == msg.header.stamp
+        assert out.header.frame_id == tf.header.frame_id == 'odom'
+        assert out.child_frame_id == tf.child_frame_id == 'base_link'
+        expected = origin @ base
+        if mode == 'planar':
+            expected[:3, :3] = Rotation.from_euler('z', impl.planar(expected)[2]).as_matrix()
+            expected[2, 3] = 0.
+        assert np.allclose(impl.matrix(out.pose.pose.position, out.pose.pose.orientation), expected)
+        assert np.allclose(impl.matrix(tf.transform.translation, tf.transform.rotation), expected)
+        assert abs(out.twist.twist.linear.x) < .1
+        base[:3, :3] = Rotation.from_euler('xyz', [.04, -.11, .75]).as_matrix()
+        base[2, 3] += .005
+    assert obj.tf.sendTransform.call_count == obj.pub.publish.call_count == 2
+    if mode == 'planar':
+        assert np.isclose(out.twist.twist.angular.z, .5)
+        assert np.isclose(out.twist.twist.linear.x, 0.)
+    else:
+        assert np.isclose(out.twist.twist.linear.z, .05 * base[2, 2])
+
+
+@pytest.mark.parametrize('fault', ['frame', 'regression', 'gap', 'jump'])
+def test_lio_fault_latches_odom_and_tf_without_fallback(fault):
+    obj = subject('lio')
+    obj.receive(message())  # ZED
+    obj.receive(message(wheel=True))
+    obj.receive(lio_message(8.))  # stale
+    obj.receive(lio_message(10.2))  # future
+    assert obj.origin is None
+    obj.receive(lio_message(9.6))
+    obj.receive(lio_message(9.6))
+    if fault == 'frame':
+        obj.receive(message(9.7))
+    elif fault == 'regression':
+        obj.receive(lio_message(9.55))
+    elif fault == 'gap':
+        obj.get_clock = lambda: NS(now=lambda: NS(nanoseconds=11_000_000_000))
+        obj.receive(lio_message(10.9))
+    else:
+        for stamp in (9.61, 10.12):
+            obj.get_clock = lambda: NS(now=lambda: NS(nanoseconds=int(stamp * 1e9)))
+            bad = lio_message(stamp)
+            bad.pose.pose.position.x = 5.
+            obj.receive(bad)
+    assert obj.failed
+    obj.receive(lio_message(11. if fault == 'gap' else 10.05))
+    assert obj.tf.sendTransform.call_count == obj.pub.publish.call_count == 1
+
+
+@pytest.mark.parametrize('source,mode,topic', [
+    ('vio', 'planar', '/zed/zed_node/odom'),
+    ('vio', 'spatial', '/zed/zed_node/pose_with_covariance'),
+    ('wheel', 'planar', '/wheel_odom'),
+    ('wheel', 'spatial', None),
+    ('lio', 'planar', '/lio/odom'),
+    ('lio', 'spatial', '/lio/odom'),
+])
+def test_single_input_subscription(monkeypatch, source, mode, topic):
+    params = {'source': source, 'pose_mode': mode}
+    subscribe = Mock()
+    monkeypatch.setattr(impl.Node, '__init__', lambda *args: None)
+    monkeypatch.setattr(impl.Node, 'declare_parameter', lambda self, name, default: NS(value=params[name]))
+    monkeypatch.setattr(impl.Node, 'get_logger', Mock())
+    monkeypatch.setattr(impl.Node, 'create_publisher', Mock())
+    monkeypatch.setattr(impl.Node, 'create_subscription', subscribe)
+    for name in ('TransformBroadcaster', 'TransformListener', 'Buffer'):
+        monkeypatch.setattr(impl, name, Mock())
+    if topic is None:
+        with pytest.raises(ValueError, match='wheel EKF is planar'):
+            impl.OdomSource()
+        subscribe.assert_not_called()
+        return
+    obj = impl.OdomSource()
+    pose = source == 'vio' and mode == 'spatial'
+    subscribe.assert_called_once_with(PoseWithCovarianceStamped if pose else Odometry, topic,
+                                      obj.receive_pose if pose else obj.receive, impl.qos_profile_sensor_data)

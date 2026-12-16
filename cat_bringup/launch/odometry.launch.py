@@ -11,7 +11,7 @@ from launch_ros.substitutions import FindPackageShare
 def generate_launch_description():
     share = FindPackageShare('cat_bringup')
     return LaunchDescription([
-        DeclareLaunchArgument('odom_source', default_value='vio', choices=['vio', 'wheel']),
+        DeclareLaunchArgument('odom_source', default_value='lio', choices=['vio', 'wheel', 'lio']),
         DeclareLaunchArgument('odom_pose_mode', default_value='planar', choices=['planar', 'spatial']),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(
             PathJoinSubstitution([share, 'launch', 'ekf.launch.py'])),

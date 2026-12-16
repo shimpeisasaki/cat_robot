@@ -235,3 +235,16 @@ def test_live_monitor_subscribes_to_compressed_jpeg_without_starting_ros(monkeyp
     assert calls[0][0] is CompressedImage
     assert calls[0][3].reliability == ReliabilityPolicy.RELIABLE
     assert bridge.samples == {}
+
+
+@pytest.mark.parametrize('mode', ['sensors', 'mapping', 'navigation'])
+def test_lio_is_default_and_can_run_without_zed(configuration, mode):
+    settings, shares = configuration
+    settings.mode = mode
+    settings.use_zed = False
+    command = mode_plan(settings, shares).jobs[0].command
+    assert 'odom_source:=lio' in command
+    assert 'use_zed:=false' in command
+    settings.use_lidar = False
+    with pytest.raises(ValueError, match='Horizon LIO'):
+        mode_plan(settings, shares)

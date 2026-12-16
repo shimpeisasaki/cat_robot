@@ -83,6 +83,6 @@ Humbleとworkspaceのsetupを読み込んだ端末で使用する。
 外部方式の非ゼロ指令と不要な既存ゴールを止め、正常静止2秒を維持してから、
 操作者が別の実行として `arm` を要求する。サービス応答の `success` と `message` を読む。
 失敗時は原因を解消し、勝手に再試行しない。
-Horizon時刻/VIO停止ラッチはarmでは解除されないため、
+Horizon時刻/VIO/LIO停止ラッチはarmでは解除されないため、
 [bringupの復旧手順](../cat_bringup/README.md) に従い停止したままstackを再起動する。
 freeから直接armは不可。brakeを経由する。

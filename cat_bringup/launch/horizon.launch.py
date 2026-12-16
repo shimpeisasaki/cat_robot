@@ -17,6 +17,7 @@ def setup(context):
     parameters = {
         'user_config_path': LaunchConfiguration('user_config'),
         'timestamp_mode': values['timestamp_mode'],
+        'publish_point_time': ParameterValue(LaunchConfiguration('publish_point_time'), value_type=bool),
         'imu_acceleration_unit': 'm_s2',
         'imu_calibration_enabled': ParameterValue(
             LaunchConfiguration('apply_imu_calibration'), value_type=bool),
@@ -50,6 +51,7 @@ def generate_launch_description():
         DeclareLaunchArgument('show_rviz', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('timestamp_mode', default_value='sensor',
                               choices=['sensor', 'host_offset']),
+        DeclareLaunchArgument('publish_point_time', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('imu_calibration', default_value=PathJoinSubstitution([
             FindPackageShare('livox_ros2_driver'), 'config', 'horizon_imu_3WEDH7600100051.yaml'])),
         DeclareLaunchArgument('enable_imu', default_value='', choices=['', 'true', 'false'],

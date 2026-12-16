@@ -4,13 +4,13 @@
 
 7パッケージの責務と資料の正本は [資料索引](docs/README.md)、
 外部指令・手動の走行許可・停止・再armは [制御契約](docs/control.md) を参照する。
-現在のビルド対象、3オドメトリの起動入口、ZED画像制御、廃止引数の移行は
+現在のビルド対象、オドメトリの起動入口、ZED画像制御、廃止引数の移行は
 [現行起動手順](docs/startup.md)を正本とする。
 ハードウェア起動と走行操作は、その都度明示的な実機操作の許可がある場合だけ実施する。
 
 ## 新規PCへの導入
 
-ROS 2 Humble、`colcon`、`vcstool`、`rosdep` を用意する。以下は2D LiDARだけで地図作成とナビゲーションを行う構成で、ワークスペースを `~/ros2_ws` とする例である。
+ROS 2 Humble、`colcon`、`vcstool`、`rosdep` を用意する。以下は前方2D LiDARで地図作成とナビゲーションを行う構成で、ワークスペースを `~/ros2_ws` とする例である。
 
 ```bash
 mkdir -p ~/ros2_ws/src
@@ -18,7 +18,7 @@ cd ~/ros2_ws/src
 git clone -b cyber_cat https://github.com/shimpeisasaki/cat_robot.git
 cd ~/ros2_ws
 vcs import src < src/cat_robot/dependencies_lidar.repos
-# 下記の gnss_emcl2 を src/gnss_emcl2 に配置してから続ける。
+# 下記の gnss_emcl2 と、現行起動手順の src/FAST_LIO、src/livox_ros2_driver を配置する。
 source /opt/ros/humble/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
 # 次にdocs/startup.mdの明示ソース指定でbuildし、そのinstallをsourceする。
@@ -60,15 +60,16 @@ Nav2やSLAMを使わずに、センサと手動操作を起動する場合に使
 ros2 launch cat_bringup bringup.launch.py
 ```
 
-旋回撮影は既定で有効である。RGB画像を24方向分保存し、画像合成は行わない。操作と保存形式は [cat_capture/README.md](cat_capture/README.md) を参照する。
+既定のHorizon LIOで旋回撮影を使う場合は `use_zed:=true` を付ける。RGB画像を24方向分保存し、画像合成は行わない。操作と保存形式は [cat_capture/README.md](cat_capture/README.md) を参照する。
 
 主な起動引数は次のとおりである。
 
 | 引数 | 既定値 | 用途 |
 |---|---|---|
-| `use_base`, `use_lidar`, `use_zed` | `true` | 駆動部、LiDAR、ZEDの有効化 |
+| `use_base`, `use_lidar` | `true` | 駆動部、LiDARの有効化 |
+| `use_zed` | LIO起動時 `false`、他は `true` | ZEDの有効化 |
 | `lidar_source` | `rplidar` | `rplidar` または `horizon`。2D navigationは `rplidar` のみ |
-| `odom_source` | `vio` | `vio` または `wheel`。`wheel` は車輪・IMUの推定値を使用 |
+| `odom_source` | `lio` | `vio`、`wheel`、[Horizon LIO](cat_bringup/README.md#horizon-lio) の `lio`。`wheel` は車輪・IMUの推定値を使用 |
 | `gnss_mode` | `off` | `off`：無効、`standalone`：単独測位、`rtk`：選択した基準局でRTK（既定は大学CIT） |
 | `rtk_source` | `cit` | `cit`：大学内、`matsudo`：公開松戸局 |
 | `serial_port` | `/dev/rplidar` | RPLIDARのシリアルポート |
@@ -80,7 +81,7 @@ ros2 launch cat_bringup bringup.launch.py
 | `cybergear_config` | パッケージ内の `cybergear.yaml` | [CyberGearの機体設定](ddsm115_controller/CYBERGEAR.md) |
 | `robot_config` | パッケージ内の `robot.yaml` | DDSM115の機体設定 |
 
-ZEDを使わない構成では、`use_zed:=false odom_source:=wheel` を指定する。ZEDとGNSSを使う構成には、それぞれのROSパッケージが必要である。GNSSは `gnss_mode:=standalone`、大学CITを使うRTKは **`gnss_mode:=rtk` の一設定**で有効にする。RTKはNTRIPクライアントと受信機への補正入力もまとめて起動する。松戸局へ切り替える場合は `rtk_source:=matsudo` を追加する。大学の認証情報はGit管理外の `~/.config/ublox_dgnss/ntrip_cit.json` から読む。必要に応じて `gnss_serial:=...` を指定する。`mapping.launch.py`・`navigation.launch.py`からも同じ引数を使える。インターネット接続が必要で、RTK Fixは実機未確認。GNSSデータのNav2への融合は、この起動には含まれない。
+車輪＋ZED IMUのEKFは `odom_source:=wheel` を指定する。ZEDとGNSSを使う構成には、それぞれのROSパッケージが必要である。GNSSは `gnss_mode:=standalone`、大学CITを使うRTKは **`gnss_mode:=rtk` の一設定**で有効にする。RTKはNTRIPクライアントと受信機への補正入力もまとめて起動する。松戸局へ切り替える場合は `rtk_source:=matsudo` を追加する。大学の認証情報はGit管理外の `~/.config/ublox_dgnss/ntrip_cit.json` から読む。必要に応じて `gnss_serial:=...` を指定する。`mapping.launch.py`・`navigation.launch.py`からも同じ引数を使える。インターネット接続が必要で、RTK Fixは実機未確認。GNSSデータのNav2への融合は、この起動には含まれない。
 
 ### 現行LiDARと取付位置
 
@@ -125,6 +126,7 @@ ros2 run cat_bringup robot_control brake
 | トピック | 内容 |
 |---|---|
 | `/wheel/odom` | 車輪RPMから生成したオドメトリ |
+| `/lio/odom` | LIO選択時のHorizon IMU姿勢・位置の推定値 |
 | `/wheel_odom` | 車輪・IMU EKFによる推定値 |
 | `/odom` | 選択した推定値。`odom → base_link` のTFも配信 |
 | `/scan` | ドライバ内でフィルタしたLiDAR |

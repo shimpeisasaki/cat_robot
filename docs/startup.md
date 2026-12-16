@@ -15,7 +15,7 @@ D1の型はモデル不要ですが、実推論には[D1モデル準備](../../d
 
 既存overlayを読み込んでいない端末で、checkoutしたソースを明示します。
 外側のD1 packageで探索が止まるため、nested interfaceも必ず指定します。
-次は前方RPLiDAR・ZED・GNSS・GUI・D1を含むビルドで、機器は起動しません。
+次はHorizon FAST-LIO2・前方RPLiDAR・ZED・GNSS・GUI・D1を含むビルドで、機器は起動しません。
 出力先が既存なら別名を選び、他のbuildと共有しないでください。
 
 ```bash
@@ -26,16 +26,17 @@ colcon --log-base log/cat_current build --executor sequential \
   --build-base build/cat_current --install-base install/cat_current \
   --base-paths src/cat_robot src/d1vision_ros2 src/d1vision_ros2/d1vision_interfaces \
     src/zed-ros2-wrapper/zed_components src/zed-ros2-wrapper/zed_wrapper \
+    src/FAST_LIO src/livox_ros2_driver \
     src/sllidar_ros2 src/emcl2_ros2 src/gnss_emcl2 src/ublox_dgnss src/gnss2map \
   --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 source install/cat_current/setup.bash
 ```
 
-Horizonを使用する場合は別途`livox_ros2_driver`・`livox_interfaces`・`livox_sdk_vendor`が
+既定のLIOには[CAT用FAST-LIO2](../patches/fast_lio/README.md)と点時刻対応の`livox_ros2_driver`・`livox_interfaces`・`livox_sdk_vendor`が
 必要です。既存Livox SDKがないとvendorの通常buildは外部取得を行います。
-依存導入を禁止した今回のfresh検証ではこれらを対象に含めず、旧installも借用していません。
+2026-11-19のfresh検証ではこれらを対象に含めず、旧installも借用していません。
 Horizonの導入・起動条件は[cat_bringup](../cat_bringup/README.md#livox-horizon-単体起動)を参照してください。
-Livox IMUは既定で取得・処理・配信を無効にし、Horizonは通常、点群用として使います。
+LIO起動時はLivox IMUと点時刻を有効化します。単体起動ではIMUは既定無効です。
 ZEDのIMU/VIO入力はこの設定とは独立です。必要時はHorizon単体launchの
 `enable_imu:=true`、親bringupの `horizon_enable_imu:=true` で有効化できます。
 設定ファイルの既定値・配信topic・点群だけの時刻補正・再校正手順は
@@ -56,8 +57,9 @@ bringup、mapping、navigationのうち所有元を一つ選び、重ねて起�
 | wheel＋IMU | `odom_source:=wheel odom_pose_mode:=planar` | `/wheel/odom`と`imu_guard`経由の`/imu/ekf`を平面EKFへ。選択出力は`/odom` |
 | 平面VIO | `odom_source:=vio odom_pose_mode:=planar` | `/zed/zed_node/odom`からbaseへ変換し、z/roll/pitchを除く |
 | 空間VIO | `odom_source:=vio odom_pose_mode:=spatial` | `/zed/zed_node/pose_with_covariance`の重力基準WORLD姿勢。初期並進/yawのみ原点化し、高さ・傾きを保持 |
+| Horizon LIO | `odom_source:=lio`、`odom_pose_mode:=planar` または `spatial` | 重力基準の `/lio/odom` を取付TFでbaseへ変換。ZEDは既定OFF |
 
-3構成とも`odom_source`が`odom -> base_link`の単一TFを所有します。
+どの構成でも`odom_source`が`odom -> base_link`の単一TFを所有します。
 wrapperのodom/map TFは無効のままです。wheel＋spatialは拒否します。
 wheel＋IMUには新鮮な`/zed/zed_node/imu/data`とbase_linkへのTFが必要です。
 ZEDを使わない場合、同じ入口へ適切なIMUを外部供給する必要があります。
@@ -67,16 +69,22 @@ ZEDを使わない場合、同じ入口へ適切なIMUを外部供給する必�
 ```bash
 # wheel＋IMU。ZEDはROS gyroを出すwheel profileを選択する。
 ros2 launch cat_bringup bringup.launch.py odom_source:=wheel odom_pose_mode:=planar
-# 平面VIO（bringup既定: use_zed=true, odom_source=vio, odom_pose_mode=planar）
+# 平面VIO
 ros2 launch cat_bringup bringup.launch.py odom_source:=vio odom_pose_mode:=planar
-# 空間VIO。mapping/navigationやGUIにはこのpose mode引数を追加していない。
+# 空間VIO。mappingとGUIでは指定不可。
 ros2 launch cat_bringup bringup.launch.py odom_source:=vio odom_pose_mode:=spatial
 ```
 
-mapping/navigationはbringupを含み、既定は`use_zed=false odom_source=wheel`です。
+bringupと、これを含むmapping/navigationの既定は平面LIO（`odom_source:=lio`）です。
+LIO起動時のZEDは既定OFFです。撮影やD1利用時は`use_zed:=true`を追加します。
+wheelとvioではZEDが既定ONです。`use_lidar:=false`で機体を起動するときはwheelかvioを指定します。
 wheel＋IMUを使うなら`use_zed:=true odom_source:=wheel`、平面VIOなら
-`use_zed:=true odom_source:=vio`を指定します。`odom_pose_mode`は両入口とも公開していません。
-空間VIOの指定例をこれらの入口へ付け足さないでください。
+`use_zed:=true odom_source:=vio`を指定します。navigationはbringupと同じ `odom_pose_mode` を渡せます。
+mappingは3系統とも平面構成です。
+
+LIOは上記ビルドのFAST-LIO2とLivox driverを使います。前方RPLiDARは地図用に残します。
+[初期化・時刻・停止の条件](../cat_bringup/README.md#horizon-lio)を確認し、
+Horizon単体launchを重ねず、静止状態で起動します。
 地図、waypoint、GNSSリセット、停止は[cat_navigation](../cat_navigation/README.md)が正本です。
 
 ```bash
@@ -84,6 +92,8 @@ wheel＋IMUを使うなら`use_zed:=true odom_source:=wheel`、平面VIOなら
 ros2 launch cat_navigation mapping.launch.py use_zed:=true odom_source:=wheel
 # 保存地図navigation。既定panoramaは無効。画像撮影が必要ならenable_panorama:=true。
 ros2 launch cat_navigation navigation.launch.py use_zed:=true odom_source:=vio
+# 既定の平面LIO
+ros2 launch cat_navigation navigation.launch.py
 ```
 
 GUIの設定キー・保存済みpresetは維持します。GUIで選択できる範囲と終了時の所有権は
@@ -94,7 +104,7 @@ GUIの設定キー・保存済みpresetは維持します。GUIで選択でき�
 VIO/wheel profileの共通値は`zed_common.yaml`へ集約しました。
 CAT supervisorがprofileの明示参照を解決し、一枚のoverrideをwrapperへ渡します。
 独自の一枚ROS YAMLは従来の`zed_config:=/absolute/path/custom.yaml`で選べます。
-詳細と優先順位は[cat_bringupの設定契約](../cat_bringup/README.md#3構成と設定の読み込み)を参照してください。
+詳細と優先順位は[cat_bringupの設定契約](../cat_bringup/README.md#設定の読み込み)を参照してください。
 
 CATは`/zed/zed_node/rgb/color/raw/image/compressed`、
 `sensor_msgs/msg/CompressedImage`、Reliable/Volatile/depth1を使います。
@@ -117,7 +127,7 @@ VIOと必要なIMUは画像OFFでも継続します。制御元を次のいず�
 
 状態・拒否・DDS遅延到着・再起動OFFの詳細は
 [wrapper画像契約](../../zed-ros2-wrapper/IMAGE_STREAM.md)を正本とします。
-機体停止・明示再armは[制御契約](control.md)、VIO/時刻停止ラッチ後のstack再起動は
+機体停止・明示再armは[制御契約](control.md)、VIO/LIO/時刻停止ラッチ後のstack再起動は
 [cat_bringup](../cat_bringup/README.md)に従います。起動・再起動でarmしません。
 
 ## 廃止入口の移行

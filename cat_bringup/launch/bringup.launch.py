@@ -1,7 +1,12 @@
 """Robot hardware, sensors and command gate; independent of navigation."""
 
+import os
+from pathlib import Path
+
+import yaml
+from ament_index_python.packages import get_package_prefix, PackageNotFoundError
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution, PythonExpression
@@ -14,6 +19,68 @@ def rplidar_mount_value(argument, front):
     return PythonExpression([
         "'", front, "' if '", LaunchConfiguration('rplidar_mount'),
         "' == 'front' else '", LaunchConfiguration(argument), "'"])
+
+
+def sensor_package(package, executable):
+    try:
+        prefix = Path(get_package_prefix(package))
+    except PackageNotFoundError as exc:
+        raise RuntimeError(f'Horizon requires {package} in the active overlay') from exc
+    binary = prefix / 'lib' / package / executable
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise RuntimeError(f'Horizon requires executable {binary}')
+    return prefix / 'share' / package
+
+
+def lio_config(driver):
+    if not (driver / 'config/horizon_point_time.yaml').is_file():
+        raise RuntimeError('odom_source:=lio requires livox_ros2_driver with publish_point_time')
+    share = sensor_package('fast_lio', 'fastlio_mapping')
+    path = share / 'config/horizon.yaml'
+    try:
+        params = yaml.safe_load(path.read_text())['/**']['ros__parameters']
+        compatible = (params['mapping']['extrinsic_est_en'] is False and
+                      params['common']['lid_topic'] == '/livox/lidar' and
+                      params['common']['imu_topic'] == '/livox/imu')
+    except (OSError, KeyError, TypeError, yaml.YAMLError):
+        compatible = False
+    if not compatible:
+        raise RuntimeError(f'odom_source:=lio requires CAT Horizon fast_lio and its profile at {path}')
+    return str(path)
+
+
+def horizon_nodes(context):
+    """Resolve optional packages only for the selected sensor, before starting the base."""
+    values = context.launch_configurations
+    lio = values['use_base'] == 'true' and values['odom_source'] == 'lio'
+    if lio and values['use_lidar'] != 'true':
+        raise ValueError('odom_source:=lio requires use_lidar:=true')
+    if not lio and (values['use_lidar'] != 'true' or values['lidar_source'] != 'horizon'):
+        return []
+    driver = sensor_package('livox_ros2_driver', 'livox_ros2_driver_node')
+    calibration = values['horizon_imu_calibration'] or str(
+        driver / 'config/horizon_imu_3WEDH7600100051.yaml')
+    arguments = {
+        'config': values['horizon_config'],
+        'user_config': values['horizon_user_config'],
+        'imu_calibration': calibration,
+        'enable_imu': values['horizon_enable_imu'],
+        'show_rviz': 'false',
+    }
+    if lio:
+        config = lio_config(driver)
+        if not Path(calibration).is_file():
+            raise RuntimeError(f'odom_source:=lio requires IMU calibration at {calibration}')
+        arguments.update(timestamp_mode='host_offset', enable_imu='true',
+                         apply_imu_calibration='true', publish_point_time='true')
+    actions = [IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(PathJoinSubstitution([
+            FindPackageShare('cat_bringup'), 'launch', 'horizon.launch.py'])),
+        launch_arguments=arguments.items())]
+    if lio:
+        actions.append(Node(package='fast_lio', executable='fastlio_mapping',
+                            parameters=[config], output='screen'))
+    return actions
 
 
 def generate_launch_description():
@@ -38,8 +105,11 @@ def generate_launch_description():
         DeclareLaunchArgument('cybergear_config', default_value=PathJoinSubstitution([
             share, 'config', 'cybergear.yaml'])),
         DeclareLaunchArgument('use_base', default_value='true', choices=['true', 'false']),
-        DeclareLaunchArgument('use_zed', default_value='true', choices=['true', 'false']),
-        DeclareLaunchArgument('odom_source', default_value='vio', choices=['vio', 'wheel']),
+        DeclareLaunchArgument('odom_source', default_value='lio', choices=['vio', 'wheel', 'lio']),
+        DeclareLaunchArgument('use_zed', default_value=PythonExpression([
+            "'false' if '", LaunchConfiguration('odom_source'), "' == 'lio' and '",
+            LaunchConfiguration('use_base'), "' == 'true' else 'true'"]),
+            choices=['true', 'false']),
         DeclareLaunchArgument('odom_pose_mode', default_value='planar', choices=['planar', 'spatial']),
         DeclareLaunchArgument('gnss_mode', default_value='off',
             choices=['off', 'standalone', 'rtk'],
@@ -69,8 +139,8 @@ def generate_launch_description():
         DeclareLaunchArgument('horizon_user_config', default_value=PathJoinSubstitution([
             share, 'config', 'horizon.json'])),
         DeclareLaunchArgument('horizon_enable_imu', default_value='', choices=['', 'true', 'false']),
-        DeclareLaunchArgument('horizon_imu_calibration', default_value=PathJoinSubstitution([
-            FindPackageShare('livox_ros2_driver'), 'config', 'horizon_imu_3WEDH7600100051.yaml'])),
+        DeclareLaunchArgument('horizon_imu_calibration', default_value='',
+                              description='Empty selects the installed Horizon IMU profile'),
         DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('enable_joystick', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('enable_panorama', default_value='true', choices=['true', 'false']),
@@ -83,6 +153,7 @@ def generate_launch_description():
         DeclareLaunchArgument('zed_config', default_value=PathJoinSubstitution([
             share, 'config', PythonExpression(["'zed_vio.yaml' if '",
                 LaunchConfiguration('odom_source'), "' == 'vio' else 'zed_sensors.yaml'"])])),
+        OpaqueFunction(function=horizon_nodes),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              parameters=[{'robot_description': ParameterValue(
                 Command(['xacro ', model, ' use_zed:=', LaunchConfiguration('use_zed'),
@@ -163,19 +234,6 @@ def generate_launch_description():
                               'filter_config': LaunchConfiguration('rplidar_filter_config'),
                               'mounting_roll': rplidar_roll,
                               'mounting_yaw': rplidar_yaw}.items()),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(PathJoinSubstitution([
-                share, 'launch', 'horizon.launch.py'])),
-            condition=IfCondition(PythonExpression([
-                "'", LaunchConfiguration('use_lidar'), "' == 'true' and '",
-                LaunchConfiguration('lidar_source'), "' == 'horizon'"])),
-            launch_arguments={
-                'config': LaunchConfiguration('horizon_config'),
-                'user_config': LaunchConfiguration('horizon_user_config'),
-                'imu_calibration': LaunchConfiguration('horizon_imu_calibration'),
-                'enable_imu': LaunchConfiguration('horizon_enable_imu'),
-                'show_rviz': 'false',
-            }.items()),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 FindPackageShare('ublox_dgnss'), 'launch', PythonExpression([

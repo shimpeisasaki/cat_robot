@@ -52,10 +52,8 @@ def test_gnss_mode_and_custom_inputs_reach_bringup(entry, mode):
     assert forwarded['rplidar_roll'] == '.25' and forwarded['rplidar_yaw'] == '.75'
 
 
-@pytest.mark.parametrize('entry,source,zed', [
-    ('bringup', 'vio', 'true'), ('mapping', 'wheel', 'false'), ('navigation', 'wheel', 'false'),
-])
-def test_only_current_gnss_and_mount_entrances_are_declared(entry, source, zed):
+@pytest.mark.parametrize('entry', ['bringup', 'mapping', 'navigation'])
+def test_only_current_gnss_and_mount_entrances_are_declared(entry):
     declarations = {action.name: action for action in load(entry).generate_launch_description().entities
                     if isinstance(action, DeclareLaunchArgument)}
     assert 'use_gnss' not in declarations
@@ -64,8 +62,8 @@ def test_only_current_gnss_and_mount_entrances_are_declared(entry, source, zed):
     for action in declarations.values():
         action.execute(ctx)
     assert ctx.launch_configurations['gnss_mode'] == 'off'
-    assert ctx.launch_configurations['odom_source'] == source
-    assert ctx.launch_configurations['use_zed'] == zed
+    assert ctx.launch_configurations['odom_source'] == 'lio'
+    assert ctx.launch_configurations['use_zed'] == 'false'
     if entry == 'navigation':
         assert 'localization_map' in declarations
 
@@ -199,3 +197,34 @@ def test_cyber_cat_footprint_matches_urdf_and_collision_monitor():
     assert collision['FrontStop']['points'] == pytest.approx(
         [.44, .19, .44, -.19, .165, -.19, .165, .19])
     assert collision['FootprintApproach']['footprint_topic'] == '/local_costmap/published_footprint'
+
+
+@pytest.mark.parametrize('mode', ['planar', 'spatial'])
+def test_navigation_forwards_lio_and_keeps_front_scan(mode):
+    module = load('navigation')
+    ctx = declared_context(module, odom_source='lio', odom_pose_mode=mode)
+    action = next(a for a in module.generate_launch_description().entities
+                  if isinstance(a, IncludeLaunchDescription)
+                  and 'odom_source' in dict(a.launch_arguments))
+    args = {key: perform_substitutions(ctx, normalize_to_list_of_substitutions(value))
+            for key, value in action.launch_arguments}
+    assert args['odom_source'] == 'lio' and args['odom_pose_mode'] == mode
+    assert args['use_zed'] == 'false' and args['require_navigation'] == 'true'
+    assert args['lidar_source'] == 'rplidar' and args['rplidar_mount'] == 'front'
+
+
+@pytest.mark.parametrize('entry', ['bringup', 'mapping', 'navigation'])
+@pytest.mark.parametrize('source,profile', [('wheel', 'zed_sensors.yaml'), ('vio', 'zed_vio.yaml')])
+def test_zed_sources_enable_required_profile_without_extra_flags(entry, source, profile):
+    module = load(entry)
+    ctx = declared_context(module, odom_source=source)
+    assert ctx.launch_configurations['use_zed'] == 'true'
+    assert Path(ctx.launch_configurations['zed_config']).name == profile
+    if entry != 'bringup':
+        action, = [a for a in module.generate_launch_description().entities
+                   if isinstance(a, IncludeLaunchDescription)
+                   and 'odom_source' in dict(a.launch_arguments)]
+        args = dict(action.launch_arguments)
+        assert args['odom_source'].perform(ctx) == source
+        assert args['use_zed'].perform(ctx) == 'true'
+        assert Path(args['zed_config'].perform(ctx)).name == profile

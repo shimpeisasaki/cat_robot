@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Select one odometry source at startup. Never switch sources while moving.
 
-VIO camera poses are converted to base poses; planar remains the default.
-Spatial mode consumes the SDK gravity-aligned WORLD pose, not camera-relative
-odometry. Initial body roll/pitch are retained, including starts on slopes.
-VIO velocity is derived from successive transformed poses: the ZED twist
-covariance may be zero and its reference point is the camera, not the base.
+VIO camera and LIO IMU poses are converted to base poses; planar remains the default.
+Spatial mode consumes the gravity-aligned SDK WORLD or LIO pose.
+Initial body roll/pitch are retained, including starts on slopes.
+Velocity is derived from successive transformed poses at the base.
 After a tracking gap/jump the output is latched off until this node restarts.
 No command topics are published; this is NOT an emergency-stop mechanism.
 """
@@ -61,14 +60,14 @@ def spatial_velocity(previous, current, dt):
 class OdomSource(Node):
     def __init__(self):
         super().__init__('odom_source')
-        self.source = self.declare_parameter('source', 'vio').value
-        if self.source not in ('vio', 'wheel'):
-            raise ValueError('source must be vio or wheel')
+        self.source = self.declare_parameter('source', 'lio').value
+        if self.source not in ('vio', 'wheel', 'lio'):
+            raise ValueError('source must be vio, wheel or lio')
         self.pose_mode = self.declare_parameter('pose_mode', 'planar').value
         if self.pose_mode not in ('planar', 'spatial'):
             raise ValueError('pose_mode must be planar or spatial')
-        if self.pose_mode == 'spatial' and self.source != 'vio':
-            raise ValueError('spatial pose requires VIO; wheel EKF is planar')
+        if self.pose_mode == 'spatial' and self.source == 'wheel':
+            raise ValueError('spatial pose requires VIO or LIO; wheel EKF is planar')
         self.pub = self.create_publisher(Odometry, '/odom', 10)
         self.tf = TransformBroadcaster(self)
         self.buffer = Buffer()
@@ -78,14 +77,15 @@ class OdomSource(Node):
         self.last_stamp = None
         self.input_frames = None
         self.failed = False
-        self.vio_jump_since = None
-        self.vio_jump_grace = .5
+        self.jump_since = None
+        self.jump_grace = .5
         if self.source == 'vio' and self.pose_mode == 'spatial':
             topic = '/zed/zed_node/pose_with_covariance'
             self.create_subscription(PoseWithCovarianceStamped, topic, self.receive_pose,
                                      qos_profile_sensor_data)
         else:
-            topic = '/zed/zed_node/odom' if self.source == 'vio' else '/wheel_odom'
+            topic = {'vio': '/zed/zed_node/odom', 'wheel': '/wheel_odom',
+                     'lio': '/lio/odom'}[self.source]
             self.create_subscription(Odometry, topic, self.receive, qos_profile_sensor_data)
         self.get_logger().info(f'{topic} -> /odom and odom -> base_link; no automatic fallback')
 
@@ -132,19 +132,22 @@ class OdomSource(Node):
             except ValueError:
                 return
         else:
-            expected_parent = 'zed_map' if self.pose_mode == 'spatial' else 'zed_odom'
-            if frames != (expected_parent, 'zed_camera_link'):
-                self.get_logger().warning('Expected '+expected_parent+' / zed_camera_link',
-                                          throttle_duration_sec=5.)
+            if self.source == 'lio':
+                expected = ('lio_odom', 'livox_imu_link')
+            else:
+                expected = ('zed_map' if self.pose_mode == 'spatial' else 'zed_odom', 'zed_camera_link')
+            if frames != expected:
+                self.get_logger().warning('Expected ' + ' / '.join(expected), throttle_duration_sec=5.)
                 return
             try:
-                # Lookup camera -> base: T_world_base = T_world_camera * T_camera_base.
+                # Apply the full URDF mounting before projecting to the plane.
                 mounting = self.buffer.lookup_transform(msg.child_frame_id, 'base_link',
                                                        Time.from_msg(msg.header.stamp)).transform
                 extrinsic = matrix(mounting.translation, mounting.rotation)
                 base = matrix(msg.pose.pose.position, msg.pose.pose.orientation) @ extrinsic
             except Exception as exc:
-                self.get_logger().warning('Waiting for valid VIO/extrinsic: '+str(exc), throttle_duration_sec=5.)
+                self.get_logger().warning(
+                    f'Waiting for valid {self.source.upper()}/extrinsic: {exc}', throttle_duration_sec=5.)
                 return
             spatial = self.pose_mode == 'spatial'
             if self.origin is None:
@@ -160,19 +163,19 @@ class OdomSource(Node):
                 linear_speed = np.linalg.norm(v[:3] if spatial else v[:2])
                 angular_speed = np.linalg.norm(v[3:]) if spatial else abs(v[2])
                 if linear_speed > 2.5 or angular_speed > 5.:
-                    if self.vio_jump_since is None:
-                        self.vio_jump_since = stamp
-                    elapsed = stamp-self.vio_jump_since
-                    detail = (f'Implausible VIO pose jump for {elapsed:.3f}s: '
+                    if self.jump_since is None:
+                        self.jump_since = stamp
+                    elapsed = stamp-self.jump_since
+                    detail = (f'Implausible {self.source.upper()} pose jump for {elapsed:.3f}s: '
                               f'dt={dt:.4f}s linear={linear_speed:.3f}m/s '
                               f'angular={angular_speed:.3f}rad/s')
-                    if elapsed >= self.vio_jump_grace:
+                    if elapsed >= self.jump_grace:
                         self.fail(detail)
                     else:
                         self.get_logger().warning(detail+'; dropping sample during 0.5s grace period',
                                                   throttle_duration_sec=.25)
                     return
-                self.vio_jump_since = None
+                self.jump_since = None
             if spatial:
                 for axis, value in zip(('x', 'y', 'z'), pose[:3, 3]):
                     setattr(out.pose.pose.position, axis, float(value))

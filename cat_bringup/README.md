@@ -3,13 +3,13 @@
 実機のground/frontier探索向けに、`horizon.launch.py timestamp_mode:=host_offset` と
 `bringup.launch.py odom_source:=vio odom_pose_mode:=spatial` を追加。
 統合起動は [recovery_explorationの実機手順](../../recovery_exploration/HARDWARE_EXPLORATION.md)。
-既定は従来どおりHorizonのセンサー時刻保持、オドメトリの平面化。
+機体起動の既定は[Horizon LIO](#horizon-lio)の平面出力です。単体Horizonはセンサー時刻を保持します。
 host_offsetではLivoxドライバ内で点群の時刻を補正し、IMU有効時は同じ固定offsetを使う。
-Livox IMUは既定無効。通常は点群だけを使い、姿勢の基準はZED VIOから得る。
+Livox IMUはHorizon単体の既定では無効、LIO起動時には有効です。
 `enable_imu:=true` のときだけdriverがSI変換・センサー固有のbias・分散まで適用して `/livox/imu` を出す。
 独立time bridgeと生点群・生IMUの二重配信は通常launchから外した。1秒の初期化後も時計の飛び・逆行を監視し、
 配信開始後の異常時は再起動まで配信を停止する。受信時刻に基づく近似であり外部時刻同期ではない。
-spatialはZED VIO専用で、SDKの重力基準WORLD姿勢
+VIOのspatialではSDKの重力基準WORLD姿勢
 `/zed/zed_node/pose_with_covariance` を使う。カメラ相対の `/zed/zed_node/odom` は
 spatial入力に使わない。取付TFでbaseへ変換し、初期の並進・yawだけを原点化する。
 起動時からroll/pitchを保持するため、水平床での開始は必要ない。
@@ -37,12 +37,43 @@ unsetしてcolcon testを実施。62件中61件成功、明示opt-inの実機pow
 
 CyberGear搭載機のCAN設定と起動方法は[CyberGearドライバ](../ddsm115_controller/CYBERGEAR.md)を参照。
 
-## 3構成と設定の読み込み
+## Horizon LIO
+
+`bringup.launch.py`、`mapping.launch.py`、`navigation.launch.py` の既定は `odom_source:=lio` です。
+[起動手順](../docs/startup.md#オドメトリと起動所有権)と
+[Horizon用FAST-LIO2の準備](../patches/fast_lio/README.md)を参照してください。
+実機の推定精度・遅延・安定性は未確認です。初期化は機体を静止させて行います。
+
+- `use_base:=true` でオドメトリを起動します。LIOには `use_lidar:=true` が必要で、
+  通常の `lidar_source:=rplidar` では前方の地図用 `/scan` も継続します。
+  bringupで `lidar_source:=horizon` を選ぶと前方scanはなく、Horizonは1台だけです。
+  `use_base:=false` は従来どおりオドメトリを起動しません。
+- LIO起動時のZEDは既定OFFです。撮影には `use_zed:=true` を指定します。Horizonはbringupが1回だけ起動します。
+  `horizon_enable_imu` の指定にかかわらず `enable_imu:=true`、SI単位、校正有効、
+  `timestamp_mode:=host_offset`、`publish_point_time:=true` で動作します。
+  校正は `horizon_imu_calibration` が空の場合にdriver所有の採用profileを読みます。
+  [driver仕様](../../livox_ros2_driver/TIME_UNITS.md)の点時刻付きPointCloud2が必要です。
+  単体起動の `publish_point_time` は既定falseです。
+- bringupが `fast_lio/fastlio_mapping` に同packageの `config/horizon.yaml` を渡します。
+  実行ファイル、driverの点時刻対応を示す `config/horizon_point_time.yaml`、
+  校正ファイル、FAST-LIOの固定外部校正設定と入力topicを機体起動前に確認します。
+  VIO・wheel選択時はFAST-LIO不要です。別のHorizonやFAST-LIOを重ねて起動しません。
+- FAST-LIOの出力は重力基準の `/lio/odom`（`nav_msgs/Odometry`、
+  `lio_odom` → `livox_imu_link`、走査末端時刻）だけです。TFは発行しません。
+  `odom_source` が同時刻のURDF取付TFでbaseへ変換し、初期並進とyawを原点化します。
+  `odom_pose_mode:=planar` はXY・yaw、`spatial` は高さと初期傾きも保持します。
+  速度は変換後の位置差を現在の車体系に回し、時刻差で割ります。角速度は平面では±πに折り返したyaw差、空間では前回からの相対回転ベクトルを時刻差で割ります。初回はゼロです。選択した1入力だけで `/odom` と `odom` → `base_link` を配信します。
+- VIOと同じ時刻・frame・姿勢の検査を適用します。時刻逆行、1秒を超える入力間隔、
+  frame変更、継続する異常な姿勢変化で出力停止をラッチします。自動切替はありません。
+  Horizon時計異常・LIO停止時も機体を止めたまま原因を確認し、stack全体を再起動します。
+  [許可と再arm](../docs/control.md)は別操作です。
+
+## 設定の読み込み
 
 ビルド・起動順・入口ごとの選択方法は[現行起動手順](../docs/startup.md)を正本とします。
 `bringup.launch.py`は`odom_source:=wheel odom_pose_mode:=planar`（wheel＋IMU）、
 `odom_source:=vio odom_pose_mode:=planar`、`odom_source:=vio odom_pose_mode:=spatial`を維持します。
-wheel＋spatialは拒否します。mapping/navigationとGUIは`odom_pose_mode`を公開していません。
+wheel＋spatialは拒否します。mappingとGUIは`odom_pose_mode`を公開していません。
 wheelのIMUは`imu_guard`が`/zed/zed_node/imu/data`から受け、[EKF設定](config/ekf.yaml)の
 `/imu/ekf`へ渡します。新鮮なgyroとbase_linkへのTFが必要です。
 `use_zed:=false`だけでは代わりのIMUは生成されません。

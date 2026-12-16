@@ -23,12 +23,16 @@ ros2 launch cat_navigation navigation.launch.py
 従来の `emcl2_ros2` に切り替えるには `localization_backend:=emcl2` を指定する。
 どちらもROSノード名は `emcl2` で、`config/emcl2.yaml` と同じキーの設定を読み込む。
 
-既定は `use_zed:=false odom_source:=wheel` で、車輪オドメトリと2D LiDARを使う。ZEDのVIOを使う場合は `use_zed:=true odom_source:=vio` を指定する。撮影機能は既定で無効で、必要な場合は `enable_panorama:=true` を指定する。
+既定は `use_zed:=false odom_source:=lio` で、Horizon FAST-LIO2と前方RPLiDARを使う。ZEDのVIOを使う場合は `use_zed:=true odom_source:=vio` を指定する。撮影機能は既定で無効で、必要な場合は `use_zed:=true enable_panorama:=true` を指定する。
 
 wheel＋IMUには別途新鮮なIMUが必要。ZEDから供給する場合は`use_zed:=true odom_source:=wheel`。
 ZEDなしでは対応する外部IMUとTFを供給しない限り、従来のwheel_only状態となる。
-mapping/navigationは`odom_pose_mode`を公開せず、VIOも平面構成。空間VIOは
-[bringupの入口](../docs/startup.md#オドメトリと起動所有権)を使う。
+`odom_source:=wheel` と `odom_source:=vio` ではZEDが既定で起動する。
+前方RPLiDARは地図用として維持し、Horizonは内部のbringupだけで起動する。
+VIOとLIOの `odom_pose_mode` は `planar` が既定で、`spatial` も指定可能。
+通常の2D走行は平面構成を使う。LIOは実機未検証。
+[必要な依存と起動手順](../docs/startup.md#オドメトリと起動所有権)を参照。
+`mapping.launch.py` はLIO・wheel・VIOのいずれも平面構成。
 両入口とも`gnss_mode`は`off`、`rtk_source`は`cit`、mountは`front`が既定。
 画像は起動時OFFで、撮影有効化や購読だけではONにならない。
 

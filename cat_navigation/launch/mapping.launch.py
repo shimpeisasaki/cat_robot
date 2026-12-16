@@ -33,8 +33,10 @@ def generate_launch_description():
         DeclareLaunchArgument('rplidar_z', default_value='0.260'),
         DeclareLaunchArgument('rplidar_roll', default_value='0'),
         DeclareLaunchArgument('rplidar_yaw', default_value='3.141592653589793'),
-        DeclareLaunchArgument('use_zed', default_value='false', choices=['true', 'false']),
-        DeclareLaunchArgument('odom_source', default_value='wheel', choices=['vio', 'wheel']),
+        DeclareLaunchArgument('odom_source', default_value='lio', choices=['vio', 'wheel', 'lio']),
+        DeclareLaunchArgument('use_zed', default_value=PythonExpression([
+            "'false' if '", LaunchConfiguration('odom_source'), "' == 'lio' else 'true'"]),
+            choices=['true', 'false']),
         DeclareLaunchArgument('mapping_rviz', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('serial_number', default_value='10028118'),
         DeclareLaunchArgument('base_motor', default_value='cybergear',
