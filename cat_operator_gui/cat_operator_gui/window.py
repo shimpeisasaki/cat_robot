@@ -24,7 +24,7 @@ from PyQt5.QtCore import Qt
 
 from .monitor import PcMonitor
 from .plans import (IMAGE_TOPIC, MAPPING_TOPICS, PRESETS, Settings,
-                    mode_plan, record_plan, save_map_plan)
+                    machine_config, mode_plan, record_plan, save_map_plan)
 from .processes import ProcessManager
 
 
@@ -286,12 +286,17 @@ class OperatorWindow(QMainWindow):
         self.odom = QComboBox()
         self.odom.addItems(['lio', 'wheel', 'vio'])
         form.addRow('オドメトリ源', self.odom)
+        self.base_motor = QComboBox()
+        self.base_motor.addItem('CyberGear (CAN)', 'cybergear')
+        self.base_motor.addItem('DDSM115 (USBシリアル)', 'ddsm115')
+        form.addRow('モータ種別', self.base_motor)
         for key, title in [('lidar_port', 'LiDARポート'), ('camera_serial', 'ZEDシリアル番号')]:
             edit = QLineEdit()
             self.fields[key] = edit
             form.addRow(title, edit)
         self.add_path(form, 'データ保存先', 'data_dir', True)
-        for key, title in [('robot_yaml', '機体YAML'), ('manual_yaml', '手動操作YAML'),
+        self.add_path(form, '機体YAML（空欄ならモータ種別の既定）', 'robot_yaml')
+        for key, title in [('manual_yaml', '手動操作YAML'),
                            ('zed_yaml', 'ZED YAML（空欄なら自動）'), ('nav_yaml', 'Nav2 YAML'),
                            ('slam_yaml', 'SLAM YAML'), ('localization_yaml', '自己位置推定YAML')]:
             self.add_path(form, title, key)
@@ -328,6 +333,7 @@ class OperatorWindow(QMainWindow):
                 widget.setText(str(getattr(settings, key)))
         self.mode.setCurrentIndex(max(0, self.mode.findData(settings.mode)))
         self.odom.setCurrentText(settings.odom_source)
+        self.base_motor.setCurrentIndex(self.base_motor.findData(settings.base_motor))
         self.domain.setValue(settings.offline_domain)
         self.rate.setValue(settings.playback_rate)
         self.settings.custom_presets = settings.custom_presets
@@ -344,6 +350,7 @@ class OperatorWindow(QMainWindow):
                     else widget.text().strip())
         settings.mode = self.mode.currentData()
         settings.odom_source = self.odom.currentText()
+        settings.base_motor = self.base_motor.currentData()
         settings.offline_domain = self.domain.value()
         settings.playback_rate = self.rate.value()
         if not settings.data_dir:
@@ -701,14 +708,27 @@ class OperatorWindow(QMainWindow):
             self.close()
 
     def update_devices(self):
-        paths = {'LiDAR': self.fields['lidar_port'].text()}
-        try:
-            robot_path = Path(self.fields['robot_yaml'].text()).expanduser()
-            document = yaml.safe_load(robot_path.read_text(encoding='utf-8'))
-            robot = document['base_driver']['ros__parameters']
-            paths.update({'左モータ': robot['left_usb_dev'], '右モータ': robot['right_usb_dev']})
-        except (OSError, KeyError, TypeError, yaml.YAMLError):
-            pass
+        settings = self.active_settings
+        if settings is None:
+            use_base = self.fields['use_base'].isChecked() and self.mode.currentData() != 'offline'
+            base_motor = self.base_motor.currentData()
+            robot_yaml = self.fields['robot_yaml'].text().strip()
+            lidar_port = self.fields['lidar_port'].text()
+        else:
+            use_base = settings.use_base and settings.mode != 'offline'
+            base_motor, robot_yaml, lidar_port = settings.base_motor, settings.robot_yaml, settings.lidar_port
+        paths = {'LiDAR': lidar_port}
+        if use_base:
+            try:
+                _, _, robot = machine_config(base_motor, robot_yaml, self.shares['cat_bringup'])
+                if base_motor == 'cybergear':
+                    interface = robot.get('can_interface', 'can0')
+                    paths[f'CAN ({interface})'] = Path('/sys/class/net') / interface
+                else:
+                    paths.update({'左モータ': robot.get('left_usb_dev'),
+                                  '右モータ': robot.get('right_usb_dev')})
+            except (OSError, TypeError, ValueError, yaml.YAMLError):
+                pass
         text = ' / '.join(f'{name}: {"検出" if value and Path(value).exists() else "未検出"}'
                           for name, value in paths.items())
         states = self.live_snapshot.get('states', {})

@@ -10,6 +10,10 @@ import yaml
 
 
 IMAGE_TOPIC = '/zed/zed_node/rgb/color/raw/image/compressed'
+BASE_MOTOR_CONFIGS = {
+    'cybergear': ('cybergear_config', 'cybergear.yaml'),
+    'ddsm115': ('robot_config', 'robot.yaml'),
+}
 MAPPING_TOPICS = ['/scan', '/odom', '/tf', '/tf_static']
 PRESETS = {
     '全トピック': [],
@@ -26,6 +30,7 @@ PRESETS = {
 class Settings:
     mode: str = 'sensors'
     use_base: bool = True
+    base_motor: str = 'cybergear'
     use_zed: bool = True
     use_lidar: bool = True
     odom_source: str = 'lio'
@@ -82,8 +87,21 @@ class Settings:
             if (not isinstance(name, str) or not isinstance(topics, list)
                     or bad_topic):
                 raise ValueError('独自プリセットの形式が不正です')
+        base_motor = document.get('base_motor', self.base_motor)
+        if 'base_motor' not in document and document.get('robot_yaml'):
+            # Old profiles stored the path without a backend. Preserve their
+            # serial configuration, and recognize CyberGear files saved there.
+            base_motor = 'ddsm115'
+            try:
+                _, robot = yaml_file(document['robot_yaml'])
+                base_motor = profile_backend(base_driver_parameters(robot)) or base_motor
+            except (OSError, ValueError, yaml.YAMLError):
+                pass  # Keep the supplied path. Starting the base will validate it.
+        if base_motor not in BASE_MOTOR_CONFIGS:
+            raise ValueError(f'不明なモータ種別: {base_motor}')
         for key, value in document.items():
             setattr(self, key, value)
+        self.base_motor = base_motor
         return self
 
 
@@ -116,7 +134,6 @@ def defaults(shares):
     settings = Settings()
     base, nav = Path(shares['cat_bringup']), Path(shares['cat_navigation'])
     for name, value in {
-        'robot_yaml': base / 'config/robot.yaml',
         'manual_yaml': base / 'config/manual_control.yaml',
         'nav_yaml': nav / 'config/nav2_params.yaml',
         'slam_yaml': nav / 'config/slam_toolbox.yaml',
@@ -137,6 +154,37 @@ def yaml_file(value):
     if not isinstance(document, dict):
         raise ValueError(f'YAMLの形式が不正です: {path}')
     return str(path), document
+
+
+def base_driver_parameters(document):
+    parameters = {}
+    for name in ('/**', '/**/base_driver', '/base_driver', 'base_driver'):
+        node = document.get(name)
+        if isinstance(node, dict) and isinstance(node.get('ros__parameters'), dict):
+            parameters.update(node['ros__parameters'])
+    return parameters
+
+
+def profile_backend(parameters):
+    if parameters.keys() & {'can_interface', 'host_can_id', 'max_speed_rad_s',
+                           'current_limit_a', 'allow_drive'}:
+        return 'cybergear'
+    if parameters.keys() & {'left_usb_dev', 'right_usb_dev', 'serial_reply_timeout'}:
+        return 'ddsm115'
+    return None
+
+
+def machine_config(base_motor, robot_yaml, bringup_share):
+    try:
+        argument, filename = BASE_MOTOR_CONFIGS[base_motor]
+    except KeyError:
+        raise ValueError(f'不明なモータ種別: {base_motor}') from None
+    path, document = yaml_file(robot_yaml or str(Path(bringup_share) / 'config' / filename))
+    parameters = base_driver_parameters(document)
+    selected = profile_backend(parameters)
+    if selected is not None and selected != base_motor:
+        raise ValueError(f'機体YAMLとモータ種別が一致しません: {path}')
+    return argument, path, parameters
 
 
 def map_file(value):
@@ -214,12 +262,15 @@ def mode_plan(settings, shares, live_domain=0):
         raise ValueError('LiDARポートを指定してください')
     if s.use_zed and not s.camera_serial.isdigit():
         raise ValueError('ZEDシリアル番号は数字で指定してください')
-    robot, _ = yaml_file(s.robot_yaml)
     manual, _ = yaml_file(s.manual_yaml)
-    sources.update({'機体 YAML': robot, '手動操作 YAML': manual})
-    args = {'robot_config': robot, 'manual_config': manual,
+    sources['手動操作 YAML'] = manual
+    args = {'base_motor': s.base_motor, 'manual_config': manual,
             'use_zed': str(s.use_zed).lower(), 'odom_source': s.odom_source,
             'serial_port': s.lidar_port, 'serial_number': s.camera_serial}
+    if s.use_base:
+        argument, path, _ = machine_config(s.base_motor, s.robot_yaml, shares['cat_bringup'])
+        args[argument] = path
+        sources['機体 YAML'] = path
     if s.use_zed:
         zed_name = 'zed_vio.yaml' if s.odom_source == 'vio' else 'zed_sensors.yaml'
         zed = s.zed_yaml or str(Path(shares['cat_bringup']) / 'config' / zed_name)

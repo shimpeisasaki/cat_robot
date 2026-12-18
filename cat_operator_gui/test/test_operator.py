@@ -44,6 +44,51 @@ def test_details_use_actual_arguments_and_reject_incompatible_inputs(configurati
         mode_plan(settings, shares)
 
 
+@pytest.mark.parametrize('mode', ['sensors', 'mapping', 'navigation'])
+def test_custom_cybergear_profile_is_forwarded(configuration, tmp_path, mode):
+    settings, shares = configuration
+    profile = tmp_path / 'Cyber Cat commissioning.yaml'
+    profile.write_text('base_driver: {ros__parameters: {allow_drive: false}}')
+    settings.mode, settings.robot_yaml = mode, str(profile)
+
+    plan = mode_plan(settings, shares)
+    command = plan.jobs[0].command
+    assert 'base_motor:=cybergear' in command
+    assert f'cybergear_config:={profile}' in command
+    assert not any(arg.startswith('robot_config:=') for arg in command)
+    assert plan.sources['機体 YAML'] == str(profile)
+
+
+@pytest.mark.parametrize(('filename', 'motor', 'argument'), [
+    ('robot.yaml', 'ddsm115', 'robot_config'),
+    ('cybergear.yaml', 'cybergear', 'cybergear_config'),
+])
+def test_saved_machine_yamls_without_backend_keep_their_profile(
+        configuration, tmp_path, filename, motor, argument):
+    settings, shares = configuration
+    profile = Path(shares['cat_bringup']) / 'config' / filename
+    saved = tmp_path / 'old-gui-settings.yaml'
+    document = asdict(settings)
+    del document['base_motor']
+    saved.write_text(yaml.safe_dump(dict(document, robot_yaml=str(profile))))
+
+    restored = Settings.load(saved)
+    assert restored.base_motor == motor
+    plan = mode_plan(restored, shares)
+    assert f'base_motor:={motor}' in plan.jobs[0].command
+    assert f'{argument}:={profile}' in plan.jobs[0].command
+
+
+def test_machine_yaml_for_another_backend_cannot_start_the_base(configuration):
+    settings, shares = configuration
+    assert mode_plan(settings, shares).sources['機体 YAML'].endswith('/config/cybergear.yaml')
+    settings.robot_yaml = str(Path(shares['cat_bringup']) / 'config/robot.yaml')
+    with pytest.raises(ValueError, match='モータ種別が一致しません'):
+        mode_plan(settings, shares)
+    settings.use_base = False
+    assert '機体 YAML' not in mode_plan(settings, shares).sources
+
+
 @pytest.mark.parametrize('uses_common', [True, False])
 def test_startup_snapshot_keeps_all_selected_zed_inputs(configuration, tmp_path, uses_common):
     settings, shares = configuration
@@ -210,6 +255,9 @@ def test_settings_roundtrip_and_offscreen_widgets(configuration, tmp_path):
         dialog = TopicsDialog({}, ['/camera/image'], [], False, window)
         assert dialog.exclusions() == []
         assert window.collect().data_dir == str(tmp_path)
+        assert window.collect().base_motor == 'cybergear'
+        window.base_motor.setCurrentIndex(window.base_motor.findData('ddsm115'))
+        assert window.collect().base_motor == 'ddsm115'
         assert window.live is None
     finally:
         window.close()
